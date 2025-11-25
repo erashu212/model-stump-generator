@@ -376,6 +376,73 @@ Your golden solution MUST be 100% correct - this is non-negotiable."""
         
         return problem_name, problem_txt, main_py, test_py, metadata
     
+    def fix_incorrect_solution(
+        self, 
+        problem_txt: str, 
+        main_py: str, 
+        test_py: str, 
+        test_output: str,
+        attempt: int = 1
+    ) -> str:
+        """
+        Ask the LLM to fix an incorrect solution based on test failures.
+        
+        Args:
+            problem_txt: The problem statement
+            main_py: The incorrect solution code
+            test_py: The test cases
+            test_output: The test execution output showing failures
+            attempt: Which attempt this is (1-3)
+            
+        Returns:
+            Fixed solution code
+        """
+        prompt = f"""Your previous solution FAILED the test cases. You need to fix it.
+
+ATTEMPT {attempt}/3
+
+PROBLEM STATEMENT:
+```
+{problem_txt}
+```
+
+YOUR INCORRECT SOLUTION:
+```python
+{main_py}
+```
+
+TEST CASES:
+```python
+{test_py}
+```
+
+TEST OUTPUT (SHOWING FAILURES):
+```
+{test_output}
+```
+
+CRITICAL: Analyze why your solution failed and fix it!
+- Read the test output carefully to understand what went wrong
+- Identify the bug in your logic
+- Fix the solution to pass ALL test cases
+- Do NOT change the function signature
+- Do NOT modify the test cases
+- Return ONLY the fixed solution code
+
+Respond with ONLY the corrected Python code (no explanations, no markdown):
+"""
+        
+        response = self.model.generate_content(prompt)
+        fixed_code = response.text.strip()
+        
+        # Clean up markdown if present
+        if '```python' in fixed_code:
+            fixed_code = re.search(r'```python\n(.*?)```', fixed_code, re.DOTALL).group(1).strip()
+        elif '```' in fixed_code:
+            fixed_code = re.search(r'```\n(.*?)```', fixed_code, re.DOTALL).group(1).strip()
+        
+        return fixed_code
+    
     def generate_self_repair_problem(self) -> Tuple[str, str, str, str, str, str, Dict[str, Any]]:
         """
         Generate a self-repair problem

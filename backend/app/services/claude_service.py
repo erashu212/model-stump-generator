@@ -108,6 +108,55 @@ class ClaudeService:
         except Exception as e:
             raise RuntimeError(f"Failed to generate problem with Claude: {e}")
 
+    def fix_incorrect_solution(
+        self, 
+        problem_txt: str, 
+        main_py: str, 
+        test_py: str, 
+        test_output: str,
+        attempt: int = 1
+    ) -> str:
+        """Ask Claude to fix an incorrect solution based on test failures."""
+        prompt = f"""Your previous solution FAILED the test cases. Fix it now.
+
+ATTEMPT {attempt}/3
+
+PROBLEM:
+{problem_txt}
+
+YOUR INCORRECT SOLUTION:
+```python
+{main_py}
+```
+
+TEST CASES:
+```python
+{test_py}
+```
+
+TEST FAILURES:
+{test_output}
+
+Analyze the failures and provide ONLY the corrected solution code. No explanations."""
+
+        response = self.client.messages.create(
+            model=self.model,
+            max_tokens=4096,
+            temperature=0.3,
+            messages=[{"role": "user", "content": prompt}]
+        )
+        
+        fixed_code = response.content[0].text.strip()
+        
+        # Clean up markdown
+        import re
+        if '```python' in fixed_code:
+            fixed_code = re.search(r'```python\n(.*?)```', fixed_code, re.DOTALL).group(1).strip()
+        elif '```' in fixed_code:
+            fixed_code = re.search(r'```\n(.*?)```', fixed_code, re.DOTALL).group(1).strip()
+        
+        return fixed_code
+    
     def _get_system_prompt(self) -> str:
         """Get system prompt for Claude."""
         return """You are an expert problem designer for evaluating large language models on coding tasks.

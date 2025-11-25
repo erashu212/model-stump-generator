@@ -183,12 +183,70 @@ def generate_and_validate_problem(
         logger.info(f"📊 Golden solution results: {passed}/{total} passed, {failed} failed")
         print(f"📊 Golden solution results: {passed}/{total} passed, {failed} failed", flush=True)
         
-        # Golden solution MUST pass all tests
+        # Golden solution MUST pass all tests - try to fix up to 3 times
+        max_fix_attempts = 3
+        fix_attempt = 0
+        
+        while failed > 0 and fix_attempt < max_fix_attempts:
+            fix_attempt += 1
+            logger.warning(f"❌ Golden solution FAILED {failed}/{total} tests (Attempt {fix_attempt}/{max_fix_attempts})")
+            print(f"❌ Golden solution FAILED {failed}/{total} tests (Attempt {fix_attempt}/{max_fix_attempts})", flush=True)
+            
+            update_task_progress(task_id, 55 + (fix_attempt * 5), 
+                               f"🔧 Fixing solution (Attempt {fix_attempt}/{max_fix_attempts})...", 
+                               f"Asking {generator_name} to fix the failed tests")
+            
+            try:
+                # Read current files
+                problem_txt_path = Path(folder_path) / "problem.txt"
+                main_py_path = Path(folder_path) / "src" / "main.py"
+                test_py_path = Path(folder_path) / "test.py"
+                
+                problem_txt_content = problem_txt_path.read_text(encoding='utf-8')
+                main_py_content = main_py_path.read_text(encoding='utf-8')
+                test_py_content = test_py_path.read_text(encoding='utf-8')
+                
+                # Ask generator to fix the solution
+                if generator_name == "claude":
+                    from app.services.claude_service import ClaudeService
+                    fixer = ClaudeService(model=settings.claude_model)
+                else:  # gemini
+                    from app.services.gemini_service import GeminiService
+                    fixer = GeminiService(model=settings.gemini_model)
+                
+                fixed_solution = fixer.fix_incorrect_solution(
+                    problem_txt_content,
+                    main_py_content,
+                    test_py_content,
+                    output,
+                    fix_attempt
+                )
+                
+                # Write fixed solution
+                main_py_path.write_text(fixed_solution, encoding='utf-8')
+                logger.info(f"🔧 Applied fix attempt {fix_attempt}")
+                print(f"🔧 Applied fix attempt {fix_attempt}", flush=True)
+                
+                # Re-test the fixed solution
+                if subdomain == "code-generation":
+                    passed, failed, total, output, error_details = test_runner.validate_code_generation_problem(folder_path)
+                else:
+                    passed, failed, total, output, error_details = test_runner.validate_self_repair_problem(folder_path)
+                
+                logger.info(f"📊 After fix: {passed}/{total} passed, {failed} failed")
+                print(f"📊 After fix: {passed}/{total} passed, {failed} failed", flush=True)
+                
+            except Exception as e:
+                logger.error(f"Failed to fix solution: {e}")
+                print(f"Failed to fix solution: {e}", flush=True)
+                break
+        
+        # If still failing after all attempts, mark as failed
         if failed > 0:
-            logger.warning(f"❌ Golden solution FAILED {failed}/{total} tests")
-            print(f"❌ Golden solution FAILED {failed}/{total} tests", flush=True)
+            logger.warning(f"❌ Golden solution still FAILED after {fix_attempt} attempts")
+            print(f"❌ Golden solution still FAILED after {fix_attempt} attempts", flush=True)
             problem.status = ProblemStatus.FAILED
-            problem.error_message = f"Golden solution failed {failed}/{total} tests. This is a bad generation."
+            problem.error_message = f"Golden solution failed {failed}/{total} tests after {fix_attempt} fix attempts."
             
             # Save test results showing golden solution failed
             test_result = TestResult(
@@ -207,7 +265,7 @@ def generate_and_validate_problem(
             
             return {
                 "success": False,
-                "error": f"Golden solution failed {failed}/{total} tests",
+                "error": f"Golden solution failed {failed}/{total} tests after {fix_attempt} fix attempts",
                 "problem_id": problem.id,
                 "subdomain": subdomain
             }
