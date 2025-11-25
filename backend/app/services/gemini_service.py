@@ -226,14 +226,21 @@ METADATA:
 }
 ```
 
-IMPORTANT:
+CRITICAL REQUIREMENTS:
 - Use 'solve' as the function name (entry_point must be "solve")
 - Use named parameters with type hints
 - Problem statement must follow the template format exactly
 - Include example assert statements in the problem statement
 - Make it original, creative, and algorithmically challenging
 - Think like a competitive programmer creating a problem to stump the best AI models
-- Avoid common patterns - be creative and unexpected in your problem design"""
+- Avoid common patterns - be creative and unexpected in your problem design
+
+🚨 MOST IMPORTANT: VERIFY YOUR SOLUTION IS CORRECT! 🚨
+Before submitting, mentally trace through your solution with the test cases.
+Ensure your solution logic is correct and will pass ALL test cases you create.
+If your solution fails even ONE test case, the entire problem will be REJECTED.
+Double-check edge cases, boundary conditions, and your algorithm logic.
+Your golden solution MUST be 100% correct - this is non-negotiable."""
 
         response = self.model.generate_content(prompt)
         text = response.text
@@ -388,7 +395,14 @@ METADATA:
 }
 ```
 
-Make the bug subtle and the problem challenging."""
+Make the bug subtle and the problem challenging.
+
+🚨 MOST IMPORTANT: VERIFY YOUR CORRECT SOLUTION IS 100% CORRECT! 🚨
+Before submitting, mentally trace through your CORRECT_SOLUTION with the test cases.
+Ensure your solution logic is correct and will pass ALL test cases you create.
+If your solution fails even ONE test case, the entire problem will be REJECTED.
+Double-check edge cases, boundary conditions, and your algorithm logic.
+Your correct solution MUST be perfect - this is non-negotiable."""
 
         response = self.model.generate_content(prompt)
         text = response.text

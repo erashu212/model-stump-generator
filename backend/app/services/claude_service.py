@@ -184,7 +184,14 @@ ENTRY_POINT: solve
 ```
 
 **CRITICAL REQUIREMENTS (AUTO-VALIDATED):**
-- Your REFERENCE SOLUTION must be 100% CORRECT and pass ALL test cases - VERIFY THIS!
+
+🚨 MOST IMPORTANT: VERIFY YOUR SOLUTION IS 100% CORRECT! 🚨
+Before submitting, mentally trace through your solution with EVERY test case.
+Ensure your solution logic is correct and will pass ALL test cases you create.
+If your solution fails even ONE test case, the entire problem will be REJECTED.
+Double-check edge cases, boundary conditions, and your algorithm logic.
+Your golden solution MUST be perfect - this is non-negotiable.
+
 - Make it HARD through ALGORITHMIC COMPLEXITY, not through incorrect test cases
 - The difficulty is in SOLVING the problem, not in guessing what the test expects
 - Problem statement must be COMPLETELY UNAMBIGUOUS:
@@ -279,7 +286,15 @@ TESTS:
 ENTRY_POINT: solve
 ```
 
-**IMPORTANT:**
+**CRITICAL REQUIREMENTS:**
+
+🚨 MOST IMPORTANT: VERIFY YOUR CORRECT SOLUTION IS 100% CORRECT! 🚨
+Before submitting, mentally trace through your CORRECT SOLUTION with EVERY test case.
+Ensure your solution logic is correct and will pass ALL test cases you create.
+If your solution fails even ONE test case, the entire problem will be REJECTED.
+Double-check edge cases, boundary conditions, and your algorithm logic.
+Your correct solution MUST be perfect - this is non-negotiable.
+
 - Bug should be subtle and realistic
 - Error message must follow exact format
 - Make it HARD to debug"""
