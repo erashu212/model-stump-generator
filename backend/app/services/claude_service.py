@@ -193,7 +193,7 @@ MAKE THEM SIGNIFICANTLY HARDER:
         """Get prompt for code generation problems."""
         feedback = self._get_generation_feedback()
         
-        return f"""{feedback}Generate a challenging code generation problem following the LiveCodeBench format.
+        return feedback + """Generate a challenging code generation problem following the LiveCodeBench format.
 
 **STRICT FORMAT REQUIREMENTS:**
 

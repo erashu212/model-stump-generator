@@ -384,7 +384,7 @@ Your golden solution MUST be 100% correct - this is non-negotiable."""
         """
         feedback = self._get_generation_feedback()
         
-        prompt = f"""{feedback}You are an expert at creating subtle, realistic bugs that challenge even the most advanced AI models like Claude Sonnet 4.5.
+        prompt = feedback + """You are an expert at creating subtle, realistic bugs that challenge even the most advanced AI models like Claude Sonnet 4.5.
 
 CRITICAL SUCCESS CRITERIA:
 - The bug MUST be subtle, realistic, and non-obvious (not simple syntax errors)
