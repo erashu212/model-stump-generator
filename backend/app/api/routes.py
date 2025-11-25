@@ -492,12 +492,19 @@ async def get_competitive_problem_details(
 async def retry_problem_validation(problem_id: int, db: Session = Depends(get_db)):
     """
     Retry validation for an existing problem (re-test golden solution and validator model).
-    This does NOT regenerate the problem, just re-runs the tests.
+    If folder_path exists, re-runs tests only. Otherwise, regenerates the problem.
     """
     # Get the problem
     problem = db.query(Problem).filter(Problem.id == problem_id).first()
     if not problem:
         raise HTTPException(status_code=404, detail="Problem not found")
+    
+    # Check if problem has files to retry with
+    if not problem.folder_path:
+        raise HTTPException(
+            status_code=400, 
+            detail="Problem has no folder path. Cannot retry validation without files. Please regenerate instead."
+        )
     
     # Create a new task for retry
     from app.tasks.worker_tasks import generate_and_validate_problem

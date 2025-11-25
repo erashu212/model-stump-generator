@@ -82,14 +82,20 @@ function Dashboard() {
 
   const handleRetryProblem = async (problemId, event) => {
     event.stopPropagation(); // Prevent card click
+    
+    if (!confirm('Retry validation for this problem? This will re-test the golden solution and validator model.')) {
+      return;
+    }
+    
     try {
       const response = await retryProblem(problemId);
-      alert(`Retry started! Task ID: ${response.task_id}`);
-      // Refresh problems list
-      loadProblems();
+      alert(`✅ Retry started!\n\nTask ID: ${response.task_id}\n\nThe problem will be re-validated. Refresh the page to see updates.`);
+      // Refresh problems list after a short delay
+      setTimeout(() => loadProblems(), 1000);
     } catch (err) {
       console.error('Failed to retry problem:', err);
-      alert('Failed to retry problem. Check console for details.');
+      const errorMsg = err.response?.data?.detail || err.message || 'Unknown error';
+      alert(`❌ Failed to retry problem:\n\n${errorMsg}`);
     }
   };
 
@@ -345,8 +351,8 @@ function Dashboard() {
                   <div className="flex justify-between items-center text-sm text-gray-500">
                     <span>📅 {new Date(problem.created_at).toLocaleDateString()}</span>
                     <div className="flex items-center gap-2">
-                      {/* Show retry button for failed/validating problems */}
-                      {(problem.status === 'failed' || problem.status === 'validating') && (
+                      {/* Show retry button for failed/validating/pending problems */}
+                      {(problem.status === 'failed' || problem.status === 'validating' || problem.status === 'pending' || problem.status === 'generating') && (
                         <button
                           onClick={(e) => handleRetryProblem(problem.id, e)}
                           className="px-3 py-1 bg-yellow-500 hover:bg-yellow-600 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1"
