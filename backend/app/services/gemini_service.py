@@ -117,15 +117,23 @@ CREATIVITY GUIDELINES:
 
 TECHNICAL REQUIREMENTS:
 1. The problem MUST be difficult enough to challenge Claude Sonnet 4.5 (at least 1 test should fail)
-2. Require deep, multi-step algorithmic thinking (Hard difficulty)
+2. Require deep, multi-step algorithmic thinking (Hard difficulty) - NOT artificial complexity from layering unrelated constraints
 3. The problem statement MUST follow the LiveCodeBench template format EXACTLY
 4. Use NAMED PARAMETERS ONLY (no *args, **kwargs, or unnamed parameters)
-5. All parameters must be typed, and function return type must be specified
-6. Include EXACTLY 10-15 comprehensive test cases using unittest
-7. Include at least ONE example test case in the problem statement as an assert
+5. All parameters must be typed with Python type hints, and function return type must be specified
+6. Include EXACTLY 10-15 comprehensive test cases using unittest that cover diverse scenarios
+7. Include 2-3 example test cases in the problem statement as assert statements (including edge cases)
 8. Solution must be self-contained (no external dependencies, only standard library if needed)
 9. All code must be inside the solve function (or classes defined above it)
 10. No side effects, no print statements, no if __name__ == main in solution
+
+QUALITY REQUIREMENTS (CRITICAL):
+✅ Function signature MUST use Python type annotations (e.g., `def solve(*, nums: List[int], target: int) -> int:`)
+✅ Problem statement MUST be unambiguous - specify exact input/output format, constraints, and edge case behavior
+✅ Algorithmic complexity should be INHERENT to the problem, not from combining unrelated constraints
+✅ Include 2-3 example test cases WITH expected outputs in the problem statement (not just the full test suite)
+✅ Test suite MUST have 10-15 meaningfully DIFFERENT test cases covering all edge cases and scenarios
+✅ Avoid artificial difficulty - focus on genuine algorithmic challenges (graph algorithms, DP, optimization, etc.)
 
 Format your response EXACTLY as follows:
 
@@ -148,8 +156,17 @@ def solve(*, param1: type1, param2: type2, ...) -> return_type:
    # TODO
 ```
 
-[Include 1-2 example test cases as assert statements, e.g.:
-assert solve(param1=value1, param2=value2) == expected_result]
+Examples:
+```python
+# Example 1: [description]
+assert solve(param1=value1, param2=value2) == expected_result
+
+# Example 2: [description - edge case]
+assert solve(param1=value3, param2=value4) == expected_result2
+
+# Example 3: [description - typical case]
+assert solve(param1=value5, param2=value6) == expected_result3
+```
 ```
 
 SOLUTION:

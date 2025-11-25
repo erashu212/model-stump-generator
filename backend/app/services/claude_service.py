@@ -95,17 +95,23 @@ class ClaudeService:
 Your goal is to create EXTREMELY CHALLENGING problems that will stump even the most advanced models like Claude Sonnet 4.5, GPT-4, and DeepSeek.
 
 Key principles:
-1. **Complexity**: Problems should require deep algorithmic thinking
+1. **Inherent Complexity**: Problems should require deep algorithmic thinking, NOT artificial complexity from layering unrelated constraints
 2. **Creativity**: Use novel problem formulations, not standard LeetCode patterns
 3. **Edge Cases**: Include subtle edge cases that models often miss
 4. **Correctness**: Your reference solution must be 100% correct
-5. **Clarity**: Problem statements must be unambiguous
+5. **Clarity**: Problem statements must be COMPLETELY UNAMBIGUOUS - specify exact input/output format, constraints, and edge case behavior
 
 Focus on:
-- Advanced algorithms (graph theory, dynamic programming, computational geometry)
+- Advanced algorithms (graph theory, dynamic programming, computational geometry, number theory)
 - Tricky edge cases (empty inputs, overflow, precision issues)
 - Multi-step reasoning requiring careful state management
-- Problems that look simple but have subtle complexity"""
+- Problems that look simple but have subtle complexity
+- Genuine algorithmic challenges, not artificial difficulty
+
+AVOID:
+- Combining unrelated constraints that don't naturally interact (e.g., sum equality + XOR difference)
+- Ambiguous problem statements that don't specify edge case behavior
+- Artificial layering of requirements without algorithmic depth"""
 
     def _get_code_generation_prompt(self) -> str:
         """Get prompt for code generation problems."""
@@ -114,24 +120,28 @@ Focus on:
 **STRICT FORMAT REQUIREMENTS:**
 
 1. **Problem Statement** (problem.txt):
-   - Natural language description
-   - Function signature with type hints: `def solve(param: Type) -> ReturnType:`
+   - Natural language description that is COMPLETELY UNAMBIGUOUS
+   - Function signature with FULL type hints: `def solve(*, param: Type) -> ReturnType:`
    - Use "solve" as the entry point function name
-   - Include 2-3 example inputs/outputs
-   - Specify constraints clearly
+   - Use NAMED PARAMETERS ONLY (with * before parameters)
+   - Include 2-3 example inputs/outputs WITH EXPECTED RESULTS
+   - Specify constraints clearly (input ranges, edge case behavior, return format)
+   - Clarify ambiguous cases (e.g., empty inputs, ties, multiple valid answers)
 
 2. **Reference Solution** (src/main.py):
-   - Implement the `solve` function with named parameters and type hints
+   - Implement the `solve` function with NAMED parameters (*, param: Type) and full type hints
    - Must pass all test cases
    - Should be efficient and correct
    - Include necessary imports inside the function or at module level
 
 3. **Test Cases** (test.py):
-   - Create 10-15 diverse test cases
+   - Create 10-15 MEANINGFULLY DIFFERENT test cases
    - Use unittest framework
    - Import: `from src.main import solve`
-   - Cover: edge cases, normal cases, boundary conditions
+   - Cover ALL scenarios: edge cases, normal cases, boundary conditions
    - Test method names: `test_descriptive_name`
+   - Ensure diverse coverage - don't focus on just one scenario
+   - Test all parameter variations and edge cases thoroughly
 
 **OUTPUT FORMAT:**
 ```
@@ -153,9 +163,13 @@ ENTRY_POINT: solve
 
 **IMPORTANT:**
 - Make it HARD - should stump Claude Sonnet 4.5
-- Use creative problem formulations
+- Use creative problem formulations with INHERENT algorithmic complexity
 - Include tricky edge cases
-- Ensure solution is 100% correct"""
+- Ensure solution is 100% correct
+- Problem statement must be UNAMBIGUOUS (specify all edge cases)
+- Function signature must use full type annotations
+- Include 2-3 example test cases in problem statement
+- Test suite must have 10-15 DIVERSE test cases covering all scenarios"""
 
     def _get_self_repair_prompt(self) -> str:
         """Get prompt for self-repair problems."""
