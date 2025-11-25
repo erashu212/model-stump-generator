@@ -135,9 +135,65 @@ AVOID:
 - Ambiguous problem statements that don't specify edge case behavior
 - Artificial layering of requirements without algorithmic depth"""
 
+    def _get_generation_feedback(self) -> str:
+        """Get feedback about recent generation performance."""
+        try:
+            from app.database import SessionLocal
+            from app.models import Problem, ProblemStatus
+            from sqlalchemy import desc
+            
+            db = SessionLocal()
+            try:
+                recent_problems = db.query(Problem).filter(
+                    Problem.generator_name == self.model
+                ).order_by(desc(Problem.created_at)).limit(50).all()
+                
+                if not recent_problems:
+                    return ""
+                
+                total = len(recent_problems)
+                accepted = sum(1 for p in recent_problems if p.status == ProblemStatus.ACCEPTED)
+                rejected = sum(1 for p in recent_problems if p.status == ProblemStatus.REJECTED)
+                failed = sum(1 for p in recent_problems if p.status == ProblemStatus.FAILED)
+                
+                acceptance_rate = (accepted / total * 100) if total > 0 else 0
+                rejection_rate = (rejected / total * 100) if total > 0 else 0
+                
+                feedback = f"""📊 YOUR RECENT PERFORMANCE (Last {total} problems):
+✅ ACCEPTED: {accepted} ({acceptance_rate:.1f}%) - Validator failed (problem is hard enough!)
+❌ REJECTED: {rejected} ({rejection_rate:.1f}%) - Validator passed all tests (TOO EASY!)
+💥 FAILED: {failed} ({(failed/total*100):.1f}%) - Your solution failed tests (INCORRECT!)
+
+"""
+                
+                if rejection_rate > 50:
+                    feedback += """🚨 URGENT: Over 50% rejection rate! Your problems are TOO EASY.
+MAKE THEM SIGNIFICANTLY HARDER:
+- Add subtle edge cases requiring deep algorithmic insight
+- Use complex combinations (DP + graphs, geometry + number theory)
+- Create counter-intuitive solutions
+- Add constraints that break naive approaches
+
+"""
+                elif rejection_rate > 30:
+                    feedback += """⚠️ Rejection rate too high. Increase difficulty:
+- More complex algorithmic requirements
+- Subtle edge cases that are easy to overlook
+- Non-standard problem formulations
+
+"""
+                
+                return feedback
+            finally:
+                db.close()
+        except:
+            return ""
+    
     def _get_code_generation_prompt(self) -> str:
         """Get prompt for code generation problems."""
-        return """Generate a challenging code generation problem following the LiveCodeBench format.
+        feedback = self._get_generation_feedback()
+        
+        return f"""{feedback}Generate a challenging code generation problem following the LiveCodeBench format.
 
 **STRICT FORMAT REQUIREMENTS:**
 

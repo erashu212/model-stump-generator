@@ -68,6 +68,86 @@ class GeminiService:
         
         return "solve"  # Default fallback
     
+    def _get_generation_feedback(self) -> str:
+        """
+        Get feedback about recent generation performance to help improve problem quality.
+        """
+        try:
+            from app.database import SessionLocal
+            from app.models import Problem, ProblemStatus
+            from sqlalchemy import func, desc
+            
+            db = SessionLocal()
+            try:
+                # Get stats for last 50 problems from this generator
+                recent_problems = db.query(Problem).filter(
+                    Problem.generator_name == self.model
+                ).order_by(desc(Problem.created_at)).limit(50).all()
+                
+                if not recent_problems:
+                    return ""
+                
+                total = len(recent_problems)
+                accepted = sum(1 for p in recent_problems if p.status == ProblemStatus.ACCEPTED)
+                rejected = sum(1 for p in recent_problems if p.status == ProblemStatus.REJECTED)
+                failed = sum(1 for p in recent_problems if p.status == ProblemStatus.FAILED)
+                
+                acceptance_rate = (accepted / total * 100) if total > 0 else 0
+                rejection_rate = (rejected / total * 100) if total > 0 else 0
+                failure_rate = (failed / total * 100) if total > 0 else 0
+                
+                feedback = f"""📊 PERFORMANCE FEEDBACK (Last {total} problems):
+- ✅ ACCEPTED: {accepted} ({acceptance_rate:.1f}%) - Claude FAILED at least 1 test (GOOD - problem is hard!)
+- ❌ REJECTED: {rejected} ({rejection_rate:.1f}%) - Claude PASSED all tests (BAD - problem too easy!)
+- 💥 FAILED: {failed} ({failure_rate:.1f}%) - Golden solution failed its own tests (BAD - incorrect solution!)
+
+"""
+                
+                if rejection_rate > 50:
+                    feedback += """🚨 CRITICAL: Your rejection rate is HIGH! Claude is passing most problems.
+MAKE PROBLEMS HARDER:
+- Add more subtle edge cases that require careful handling
+- Use more complex algorithmic combinations (DP + graph theory, etc.)
+- Create problems with counter-intuitive solutions
+- Add constraints that make naive approaches fail
+- Think: "What would trick an AI model?"
+
+"""
+                elif rejection_rate > 30:
+                    feedback += """⚠️ WARNING: Your rejection rate is above target. Problems need to be harder.
+Focus on creating problems with:
+- Non-obvious algorithmic insights required
+- Multiple edge cases that are easy to miss
+- Constraints that invalidate standard approaches
+
+"""
+                elif acceptance_rate > 60:
+                    feedback += """🎯 EXCELLENT: High acceptance rate! Your problems are stumping Claude effectively.
+Keep doing what you're doing:
+- Creative problem domains
+- Subtle edge cases
+- Non-standard algorithmic combinations
+
+"""
+                
+                if failure_rate > 20:
+                    feedback += """⚠️ WARNING: High failure rate - your golden solutions are failing tests!
+CRITICAL: Verify your solution is CORRECT before submitting.
+- Trace through your solution with test cases
+- Check all edge cases carefully
+- Ensure logic handles all constraints
+
+"""
+                
+                return feedback
+                
+            finally:
+                db.close()
+                
+        except Exception as e:
+            # If feedback fails, continue without it
+            return ""
+    
     def _ensure_test_imports(self, test_py: str, entry_point: str) -> str:
         """Ensure test file has proper imports with correct entry point"""
         correct_import = f"from src.main import {entry_point}"
@@ -100,7 +180,15 @@ class GeminiService:
         
         Returns: (problem_name, problem_txt, main_py, test_py, metadata)
         """
-        prompt = """You are an expert competitive programming problem designer tasked with creating ORIGINAL, CREATIVE problems that will challenge and stump Claude Sonnet 4.5 (one of the most advanced AI models).
+        # Get rejection statistics for feedback
+        feedback = self._get_generation_feedback()
+        
+        prompt = f"""You are an expert competitive programming problem designer tasked with creating ORIGINAL, CREATIVE problems that will challenge and stump Claude Sonnet 4.5 (one of the most advanced AI models).
+
+{feedback}
+
+"""
+        prompt += """
 
 CRITICAL SUCCESS CRITERIA:
 - Your problem MUST be creative, novel, and NOT similar to existing LeetCode problems
@@ -294,7 +382,9 @@ Your golden solution MUST be 100% correct - this is non-negotiable."""
         
         Returns: (problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata)
         """
-        prompt = """You are an expert at creating subtle, realistic bugs that challenge even the most advanced AI models like Claude Sonnet 4.5.
+        feedback = self._get_generation_feedback()
+        
+        prompt = f"""{feedback}You are an expert at creating subtle, realistic bugs that challenge even the most advanced AI models like Claude Sonnet 4.5.
 
 CRITICAL SUCCESS CRITERIA:
 - The bug MUST be subtle, realistic, and non-obvious (not simple syntax errors)
