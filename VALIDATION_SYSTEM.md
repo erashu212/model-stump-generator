@@ -142,10 +142,16 @@ Attempt 2: Generate → Validate
   ❌ Failed: No stress tests
   
 Attempt 3: Generate → Validate
+  ❌ Failed: Missing examples
+  
+Attempt 4: Generate → Validate
+  ❌ Failed: Module-level side effects
+  
+Attempt 5: Generate → Validate
   ✅ Passed: All checks OK!
 ```
 
-- **Max Attempts**: 3
+- **Max Attempts**: 5
 - **Strategy**: Fresh generation each time (not incremental fixes)
 - **Logging**: Full validation report for each attempt
 
@@ -247,26 +253,33 @@ for attempt in range(1, max_validation_attempts + 1):
 ## Example Validation Flow
 
 ```
-🎯 Generating problem (Attempt 1/3)...
+🎯 Generating problem (Attempt 1/5)...
 📝 Problem: optimal-diameter-partition
 
 🔍 Validating problem quality...
-❌ Validation failed (Attempt 1/3):
+❌ Validation failed (Attempt 1/5):
   - [Missing Format Section] CRITICAL
   - [No Stress Tests] WARNING
 
-🎯 Generating problem (Attempt 2/3)...
+🎯 Generating problem (Attempt 2/5)...
 📝 Problem: optimal-diameter-partition-v2
 
 🔍 Validating problem quality...
-❌ Validation failed (Attempt 2/3):
+❌ Validation failed (Attempt 2/5):
   - [Module-Level Side Effects] CRITICAL
 
-🎯 Generating problem (Attempt 3/3)...
+🎯 Generating problem (Attempt 3/5)...
 📝 Problem: optimal-diameter-partition-v3
 
 🔍 Validating problem quality...
-✅ Problem passed validation on attempt 3
+❌ Validation failed (Attempt 3/5):
+  - [Missing Examples] CRITICAL
+
+🎯 Generating problem (Attempt 4/5)...
+📝 Problem: optimal-diameter-partition-v4
+
+🔍 Validating problem quality...
+✅ Problem passed validation on attempt 4
 
 📝 Writing problem files...
 ✅ Problem accepted!
@@ -291,7 +304,8 @@ MIN_TEST_CASES = 10
 MAX_TEST_CASES = 15
 MIN_EXAMPLES = 2
 STRESS_TEST_THRESHOLD = 1000
-MAX_VALIDATION_ATTEMPTS = 3
+MAX_VALIDATION_ATTEMPTS = 5
+MAX_FIX_ATTEMPTS = 5
 ```
 
 ## Monitoring

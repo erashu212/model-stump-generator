@@ -111,8 +111,8 @@ def generate_and_validate_problem(
                 generator = GeminiService(model=settings.gemini_model)
             
             if subdomain == "code-generation":
-                # Try to generate a valid problem (up to 3 attempts)
-                max_validation_attempts = 3
+                # Try to generate a valid problem (up to 5 attempts)
+                max_validation_attempts = 5
                 validation_attempt = 0
                 validation_history = []
                 
@@ -208,8 +208,8 @@ def generate_and_validate_problem(
         logger.info(f"📊 Golden solution results: {passed}/{total} passed, {failed} failed")
         print(f"📊 Golden solution results: {passed}/{total} passed, {failed} failed", flush=True)
         
-        # Golden solution MUST pass all tests - try to fix up to 3 times
-        max_fix_attempts = 3
+        # Golden solution MUST pass all tests - try to fix up to 5 times
+        max_fix_attempts = 5
         fix_attempt = 0
         fix_history = []  # Track what we've tried
         
