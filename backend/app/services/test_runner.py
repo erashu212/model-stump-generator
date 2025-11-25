@@ -67,10 +67,10 @@ class TestRunner:
             shutil.copytree(folder, tmp_path / "problem")
             test_dir = tmp_path / "problem"
 
-            # Run the tests
+            # Run the tests with verbose output to show all test cases
             try:
                 result = subprocess.run(
-                    ["python", "-m", "unittest", "test.py"],
+                    ["python", "-m", "unittest", "test.py", "-v"],
                     cwd=test_dir,
                     capture_output=True,
                     text=True,
