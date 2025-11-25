@@ -88,14 +88,25 @@ function Dashboard() {
     }
     
     try {
+      setGenerating(true);
       const response = await retryProblem(problemId);
-      alert(`✅ Retry started!\n\nTask ID: ${response.task_id}\n\nThe problem will be re-validated. Refresh the page to see updates.`);
-      // Refresh problems list after a short delay
-      setTimeout(() => loadProblems(), 1000);
+      
+      // Start monitoring the retry task with live logs
+      setActiveTask(response.task_id);
+      
+      // Scroll to progress tracker
+      setTimeout(() => {
+        const progressElement = document.querySelector('.progress-tracker');
+        if (progressElement) {
+          progressElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 100);
+      
     } catch (err) {
       console.error('Failed to retry problem:', err);
       const errorMsg = err.response?.data?.detail || err.message || 'Unknown error';
       alert(`❌ Failed to retry problem:\n\n${errorMsg}`);
+      setGenerating(false);
     }
   };
 

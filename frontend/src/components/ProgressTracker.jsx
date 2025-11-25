@@ -35,7 +35,7 @@ function ProgressTracker({ taskId, onComplete }) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="progress-tracker space-y-6">
       {/* Connection Status */}
       <div className="flex items-center gap-2">
         <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-400 animate-pulse shadow-lg shadow-emerald-400/50' : 'bg-slate-400'}`} />
