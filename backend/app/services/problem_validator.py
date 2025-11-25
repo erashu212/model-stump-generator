@@ -50,6 +50,12 @@ class ProblemValidator:
         # 7. Check for empty/placeholder test cases
         issues.extend(self._check_empty_tests(test_py))
         
+        # 8. Check for module-level side effects (sys.setrecursionlimit, etc.)
+        issues.extend(self._check_side_effects(main_py))
+        
+        # 9. Check for function signature in problem statement
+        issues.extend(self._check_function_signature_in_problem(problem_txt))
+        
         # Determine if valid (no critical issues)
         critical_issues = [i for i in issues if i['severity'] == 'critical']
         is_valid = len(critical_issues) == 0
@@ -285,6 +291,67 @@ class ProblemValidator:
                 "message": f"Found {len(empty_tests)} empty test case(s) with only 'pass': {', '.join(empty_tests)}. All test cases must have actual assertions.",
                 "requirement": "Test cases must contain actual assertions, not just 'pass' statements"
             })
+        
+        return issues
+    
+    def _check_side_effects(self, main_py: str) -> List[Dict[str, Any]]:
+        """Check for module-level side effects that shouldn't be in solutions."""
+        issues = []
+        
+        # Check for sys.setrecursionlimit at module level
+        if re.search(r'^sys\.setrecursionlimit', main_py, re.MULTILINE):
+            issues.append({
+                "category": "Module-Level Side Effects",
+                "severity": "critical",
+                "message": "Found sys.setrecursionlimit() at module level. This causes side effects and should not be in the solution. If needed, it should be inside the function.",
+                "requirement": "Solutions must not have module-level side effects"
+            })
+        
+        # Check for other common side effects
+        side_effect_patterns = [
+            (r'^print\(', "print() statements at module level"),
+            (r'^import\s+sys\s*\n\s*sys\.setrecursionlimit', "sys.setrecursionlimit at module level"),
+        ]
+        
+        for pattern, desc in side_effect_patterns:
+            if re.search(pattern, main_py, re.MULTILINE):
+                issues.append({
+                    "category": "Module-Level Side Effects",
+                    "severity": "warning",
+                    "message": f"Found {desc}. Solutions should be self-contained without side effects.",
+                    "requirement": "Solutions must not have module-level side effects"
+                })
+        
+        return issues
+    
+    def _check_function_signature_in_problem(self, problem_txt: str) -> List[Dict[str, Any]]:
+        """Check if problem statement includes the function signature."""
+        issues = []
+        
+        # Look for function signature pattern: def function_name(...):
+        has_signature = bool(re.search(r'def\s+\w+\s*\([^)]*\)\s*:', problem_txt))
+        
+        if not has_signature:
+            issues.append({
+                "category": "Function Signature Missing",
+                "severity": "critical",
+                "message": "Problem statement must include the function signature (e.g., 'def solve(*, param: Type) -> ReturnType:')",
+                "requirement": "Problem statement must show the exact function signature with type hints"
+            })
+        
+        # Check if signature has type hints
+        if has_signature:
+            signature_match = re.search(r'def\s+\w+\s*\(([^)]*)\)\s*(?:->)?', problem_txt)
+            if signature_match:
+                params = signature_match.group(1)
+                # Check if parameters have type annotations
+                if params and ':' not in params:
+                    issues.append({
+                        "category": "Type Hints Missing in Signature",
+                        "severity": "warning",
+                        "message": "Function signature in problem statement should include type hints for all parameters",
+                        "requirement": "Function signature must have complete type annotations"
+                    })
         
         return issues
 

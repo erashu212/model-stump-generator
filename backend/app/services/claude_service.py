@@ -272,6 +272,8 @@ MAKE THEM SIGNIFICANTLY HARDER:
    - Must pass all test cases
    - Should be efficient and correct
    - Include necessary imports inside the function or at module level
+   - NO sys.setrecursionlimit() at module level (put inside function if needed)
+   - NO module-level side effects or print statements
 
 3. **Test Cases** (test.py):
    - Create 10-15 MEANINGFULLY DIFFERENT test cases

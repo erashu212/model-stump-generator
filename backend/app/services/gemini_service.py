@@ -219,6 +219,8 @@ TECHNICAL REQUIREMENTS:
 11. Solution must be self-contained (no external dependencies, only standard library if needed)
 12. All code must be inside the solve function (or classes defined above it)
 13. No side effects, no print statements, no if __name__ == main in solution
+14. NO sys.setrecursionlimit() at module level - if needed, put it INSIDE the function
+15. Function signature MUST be in problem statement with full type hints
 
 QUALITY REQUIREMENTS (CRITICAL - WILL BE AUTO-VALIDATED):
 ✅ YOUR REFERENCE SOLUTION MUST PASS ALL TESTS - verify this before submitting
