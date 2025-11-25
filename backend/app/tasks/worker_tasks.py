@@ -111,22 +111,47 @@ def generate_and_validate_problem(
                 generator = GeminiService(model=settings.gemini_model)
             
             if subdomain == "code-generation":
-                update_task_progress(task_id, 20, "💻 Creating solution code...", 
-                                   f"Generating {subdomain} problem")
-                problem_name, problem_txt, main_py, test_py, metadata = generator.generate_code_generation_problem()
+                # Try to generate a valid problem (up to 3 attempts)
+                max_validation_attempts = 3
+                validation_attempt = 0
+                validation_history = []
                 
-                # Validate problem quality
-                update_task_progress(task_id, 40, "🔍 Validating problem quality...", 
-                                   f"Checking requirements for: {problem_name}")
-                is_valid, validation_issues = problem_validator.validate_problem(problem_txt, main_py, test_py)
-                
-                if not is_valid:
-                    # Problem failed validation - reject it
-                    validation_report = problem_validator.format_validation_report(validation_issues)
-                    raise ValueError(f"Problem failed quality validation:\n{validation_report}")
+                while validation_attempt < max_validation_attempts:
+                    validation_attempt += 1
+                    
+                    update_task_progress(task_id, 20 + (validation_attempt * 5), 
+                                      f"💻 Generating problem (Attempt {validation_attempt}/{max_validation_attempts})...", 
+                                      f"Generating {subdomain} problem")
+                    
+                    problem_name, problem_txt, main_py, test_py, metadata = generator.generate_code_generation_problem()
+                    
+                    # Validate problem quality
+                    update_task_progress(task_id, 40, "🔍 Validating problem quality...", 
+                                      f"Checking requirements for: {problem_name}")
+                    is_valid, validation_issues = problem_validator.validate_problem(problem_txt, main_py, test_py)
+                    
+                    if is_valid:
+                        # Success! Break out of retry loop
+                        logger.info(f"✅ Problem passed validation on attempt {validation_attempt}")
+                        print(f"✅ Problem passed validation on attempt {validation_attempt}", flush=True)
+                        break
+                    else:
+                        # Problem failed validation
+                        validation_report = problem_validator.format_validation_report(validation_issues)
+                        logger.warning(f"❌ Validation failed (Attempt {validation_attempt}/{max_validation_attempts}):\n{validation_report}")
+                        print(f"❌ Validation failed (Attempt {validation_attempt}/{max_validation_attempts})", flush=True)
+                        
+                        validation_history.append({
+                            "attempt": validation_attempt,
+                            "issues": validation_report
+                        })
+                        
+                        if validation_attempt >= max_validation_attempts:
+                            # Final attempt failed - reject problem
+                            raise ValueError(f"Problem failed quality validation after {max_validation_attempts} attempts:\n{validation_report}")
                 
                 update_task_progress(task_id, 50, "📝 Writing problem files...", 
-                                   f"Problem validated: {problem_name}")
+                                  f"Problem validated: {problem_name}")
                 # Create problem folder and files
                 folder_path = problem_service.create_code_generation_problem(
                     problem_name, problem_txt, main_py, test_py, metadata

@@ -242,6 +242,7 @@ QUALITY REQUIREMENTS (CRITICAL - WILL BE AUTO-VALIDATED):
    ```
 ✅ Test suite MUST have 10-15 MEANINGFULLY DIFFERENT test cases covering all scenarios
 ✅ EVERY test case MUST have actual assertions - NO empty tests with just 'pass'
+✅ Include at least ONE stress test with large inputs (n > 1000) to verify scalability
 ✅ Algorithmic complexity should be INHERENT, not from layering unrelated constraints:
    - GOOD: Complex graph traversal, sophisticated DP, optimization problem
    - BAD: Combining sum + XOR + product constraints that don't naturally relate
@@ -283,6 +284,10 @@ assert solve(param1=value3, param2=value4) == expected_result2
 # Example 3: [description - typical case]
 assert solve(param1=value5, param2=value6) == expected_result3
 ```
+
+Constraints:
+- 1 <= param1 <= 10^5
+- [Specify all parameter constraints clearly]
 ```
 
 SOLUTION:

@@ -260,11 +260,11 @@ MAKE THEM SIGNIFICANTLY HARDER:
 
 1. **Problem Statement** (problem.txt):
    - Natural language description that is COMPLETELY UNAMBIGUOUS
-   - Function signature with FULL type hints: `def solve(*, param: Type) -> ReturnType:`
+   - Must include "Format:" section with function signature: `def solve(*, param: Type) -> ReturnType:`
    - Use "solve" as the entry point function name
    - Use NAMED PARAMETERS ONLY (with * before parameters)
-   - Include 2-3 example inputs/outputs WITH EXPECTED RESULTS
-   - Specify constraints clearly (input ranges, edge case behavior, return format)
+   - Must include "Examples:" section with 2-3 example inputs/outputs WITH EXPECTED RESULTS
+   - Must include "Constraints:" section specifying input ranges (e.g., "1 <= n <= 10^5")
    - Clarify ambiguous cases (e.g., empty inputs, ties, multiple valid answers)
 
 2. **Reference Solution** (src/main.py):
@@ -280,6 +280,7 @@ MAKE THEM SIGNIFICANTLY HARDER:
    - Use unittest framework
    - Import: `from src.main import solve`
    - Cover ALL scenarios: edge cases, normal cases, boundary conditions
+   - Include at least ONE stress test with large inputs (n > 1000)
    - Test method names: `test_descriptive_name`
    - Ensure diverse coverage - don't focus on just one scenario
    - Test all parameter variations and edge cases thoroughly

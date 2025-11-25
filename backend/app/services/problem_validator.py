@@ -56,6 +56,18 @@ class ProblemValidator:
         # 9. Check for function signature in problem statement
         issues.extend(self._check_function_signature_in_problem(problem_txt))
         
+        # 10. Check for stress tests
+        issues.extend(self._check_stress_tests(test_py))
+        
+        # 11. Check for Format section
+        issues.extend(self._check_format_section(problem_txt))
+        
+        # 12. Check for input/output examples
+        issues.extend(self._check_io_examples(problem_txt))
+        
+        # 13. Check for proper constraints section
+        issues.extend(self._check_constraints_section(problem_txt))
+        
         # Determine if valid (no critical issues)
         critical_issues = [i for i in issues if i['severity'] == 'critical']
         is_valid = len(critical_issues) == 0
@@ -351,6 +363,120 @@ class ProblemValidator:
                         "severity": "warning",
                         "message": "Function signature in problem statement should include type hints for all parameters",
                         "requirement": "Function signature must have complete type annotations"
+                    })
+        
+        return issues
+    
+    def _check_stress_tests(self, test_py: str) -> List[Dict[str, Any]]:
+        """Check if tests include large inputs (stress tests)."""
+        issues = []
+        
+        # Look for large numbers (>1000)
+        large_numbers = re.findall(r'\b(\d{4,})\b', test_py)
+        
+        # Look for large ranges
+        large_ranges = re.findall(r'range\((\d+)\)', test_py)
+        all_ranges = [int(n) for n in large_ranges if n.isdigit()]
+        
+        # Look for large list/array creations
+        has_stress = (
+            any(int(n) > 1000 for n in large_numbers if n.isdigit()) or
+            any(r > 1000 for r in all_ranges)
+        )
+        
+        if not has_stress:
+            issues.append({
+                "category": "Missing Stress Tests",
+                "severity": "warning",
+                "message": "No stress tests detected. Include at least one test with large inputs (n > 1000) to verify performance and scalability.",
+                "requirement": "Test suite should include stress tests with large inputs"
+            })
+        
+        return issues
+    
+    def _check_format_section(self, problem_txt: str) -> List[Dict[str, Any]]:
+        """Check if problem has proper Format section."""
+        issues = []
+        
+        # Check for Format: section
+        if 'Format:' not in problem_txt:
+            issues.append({
+                "category": "Missing Format Section",
+                "severity": "critical",
+                "message": "Problem statement must include a 'Format:' section showing input/output format (e.g., 'Input: ...', 'Output: ...')",
+                "requirement": "Must have Format section with input/output specification"
+            })
+        else:
+            # Check if Format section is not empty
+            format_match = re.search(r'Format:\s*\n(.*?)(?=\n\n|Examples?:|Constraints?:|\Z)', problem_txt, re.DOTALL | re.IGNORECASE)
+            if format_match:
+                format_content = format_match.group(1).strip()
+                if len(format_content) < 20:
+                    issues.append({
+                        "category": "Empty Format Section",
+                        "severity": "critical",
+                        "message": "Format section exists but is empty or too short. Must specify input/output format clearly with parameter descriptions.",
+                        "requirement": "Format section must have detailed input/output specification"
+                    })
+        
+        return issues
+    
+    def _check_io_examples(self, problem_txt: str) -> List[Dict[str, Any]]:
+        """Check if problem has input/output examples."""
+        issues = []
+        
+        # Look for example patterns
+        has_examples = bool(re.search(r'Example\s*\d*:', problem_txt, re.IGNORECASE))
+        has_input_output = bool(re.search(r'Input:.*?Output:', problem_txt, re.DOTALL | re.IGNORECASE))
+        has_assert_examples = bool(re.search(r'assert\s+solve\(', problem_txt))
+        
+        if not (has_examples or has_input_output or has_assert_examples):
+            issues.append({
+                "category": "Missing I/O Examples",
+                "severity": "critical",
+                "message": "Problem statement must include at least 2-3 example inputs with expected outputs to demonstrate expected behavior",
+                "requirement": "Must show example inputs and outputs"
+            })
+        else:
+            # Count examples
+            example_count = len(re.findall(r'Example\s*\d*:|assert\s+solve\(', problem_txt, re.IGNORECASE))
+            if example_count < 2:
+                issues.append({
+                    "category": "Insufficient Examples",
+                    "severity": "warning",
+                    "message": f"Found only {example_count} example(s). Include at least 2-3 examples including edge cases.",
+                    "requirement": "Should have 2-3 examples minimum"
+                })
+        
+        return issues
+    
+    def _check_constraints_section(self, problem_txt: str) -> List[Dict[str, Any]]:
+        """Check if problem has proper constraints section."""
+        issues = []
+        
+        # Check for Constraints section
+        has_constraints = bool(re.search(r'Constraints?:', problem_txt, re.IGNORECASE))
+        
+        if not has_constraints:
+            issues.append({
+                "category": "Missing Constraints",
+                "severity": "warning",
+                "message": "Problem statement should include a 'Constraints:' section specifying input ranges (e.g., '1 <= n <= 10^5')",
+                "requirement": "Should specify constraints on input parameters"
+            })
+        else:
+            # Check if constraints section has actual constraints
+            constraints_match = re.search(r'Constraints?:\s*\n(.*?)(?=\n\n|Examples?:|\Z)', problem_txt, re.DOTALL | re.IGNORECASE)
+            if constraints_match:
+                constraints_content = constraints_match.group(1).strip()
+                # Look for inequality patterns
+                has_ranges = bool(re.search(r'<=|>=|<|>|\d+', constraints_content))
+                if not has_ranges:
+                    issues.append({
+                        "category": "Empty Constraints",
+                        "severity": "warning",
+                        "message": "Constraints section exists but doesn't specify ranges. Include bounds like '1 <= n <= 10^5'",
+                        "requirement": "Constraints must specify input ranges"
                     })
         
         return issues
