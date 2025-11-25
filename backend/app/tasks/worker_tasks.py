@@ -3,6 +3,7 @@ import traceback
 from typing import Dict, Any
 from celery import group
 from datetime import datetime
+from pathlib import Path
 
 from app.tasks.celery_app import celery_app
 from app.services.problem_generator_factory import get_generator_instance

@@ -12,7 +12,7 @@ import json
 import asyncio
 
 from app.database import get_db
-from app.models import Problem, GenerationTask, TestResult, ProblemStatus
+from app.models import Problem, GenerationTask, TestResult, ProblemStatus, TaskStatus
 from app.schemas import (
     GenerateProblemsRequest,
     GenerateProblemsResponse,
