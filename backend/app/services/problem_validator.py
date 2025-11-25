@@ -47,6 +47,9 @@ class ProblemValidator:
         # 6. Check for named parameters
         issues.extend(self._check_named_parameters(main_py))
         
+        # 7. Check for empty/placeholder test cases
+        issues.extend(self._check_empty_tests(test_py))
+        
         # Determine if valid (no critical issues)
         critical_issues = [i for i in issues if i['severity'] == 'critical']
         is_valid = len(critical_issues) == 0
@@ -256,6 +259,34 @@ class ProblemValidator:
                 report.append(f"  - [{issue['category']}] {issue['message']}")
         
         return "\n".join(report)
+    
+    def _check_empty_tests(self, test_py: str) -> List[Dict[str, Any]]:
+        """Check for empty or placeholder test cases."""
+        issues = []
+        
+        # Find all test methods
+        test_methods = re.findall(r'def (test_\w+)\(self\):(.*?)(?=def\s|\Z)', test_py, re.DOTALL)
+        
+        empty_tests = []
+        for test_name, test_body in test_methods:
+            # Check if test body only contains pass, comments, or whitespace
+            # Remove comments and whitespace
+            body_cleaned = re.sub(r'#.*', '', test_body)  # Remove comments
+            body_cleaned = re.sub(r'\s+', '', body_cleaned)  # Remove whitespace
+            
+            # If only 'pass' remains, it's an empty test
+            if body_cleaned == 'pass' or body_cleaned == '':
+                empty_tests.append(test_name)
+        
+        if empty_tests:
+            issues.append({
+                "category": "Empty Test Cases",
+                "severity": "critical",
+                "message": f"Found {len(empty_tests)} empty test case(s) with only 'pass': {', '.join(empty_tests)}. All test cases must have actual assertions.",
+                "requirement": "Test cases must contain actual assertions, not just 'pass' statements"
+            })
+        
+        return issues
 
 
 # Singleton instance

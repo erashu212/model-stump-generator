@@ -239,6 +239,7 @@ QUALITY REQUIREMENTS (CRITICAL - WILL BE AUTO-VALIDATED):
    assert solve(param1=value3, param2=value4) == expected_result2
    ```
 ✅ Test suite MUST have 10-15 MEANINGFULLY DIFFERENT test cases covering all scenarios
+✅ EVERY test case MUST have actual assertions - NO empty tests with just 'pass'
 ✅ Algorithmic complexity should be INHERENT, not from layering unrelated constraints:
    - GOOD: Complex graph traversal, sophisticated DP, optimization problem
    - BAD: Combining sum + XOR + product constraints that don't naturally relate

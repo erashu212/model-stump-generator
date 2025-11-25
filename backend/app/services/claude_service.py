@@ -309,6 +309,7 @@ Your golden solution MUST be perfect - this is non-negotiable.
   * NO positional args, NO *args, NO **kwargs
 - Include 2-3 example test cases WITH expected outputs IN problem statement
 - Test suite must have 10-15 DIVERSE test cases covering all scenarios
+- EVERY test case MUST have actual assertions - NO empty tests with just 'pass'
 - Use INHERENT algorithmic complexity (sophisticated DP, graph algorithms, optimization)
 - AVOID layering unrelated constraints (e.g., sum + XOR + product together)
 - Focus on ONE sophisticated algorithmic challenge
