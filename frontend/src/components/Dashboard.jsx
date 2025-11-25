@@ -149,10 +149,10 @@ function Dashboard() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="text-center mb-8">
             <h1 className="text-5xl font-bold mb-3 bg-clip-text text-transparent bg-gradient-to-r from-white to-blue-100">
-              🚀 Claude Sonnet 4.5 Model Stumper
+              🚀 ReasonGauntlet
             </h1>
             <p className="text-xl text-blue-100">
-              Generate challenging LeetCode-style problems that stump Claude Sonnet 4.5
+            A structured challenge for reasoning models
             </p>
           </div>
 

@@ -135,7 +135,7 @@ def generate_and_validate_problem(self, subdomain: str, task_id: str, index: int
         db.commit()
         
         # Step 6: Update task progress
-        update_task_progress(task_id, completed=True, failed=False)
+        update_task_completion(task_id, completed=True, failed=False)
         
         return {
             "success": True,
@@ -158,7 +158,7 @@ def generate_and_validate_problem(self, subdomain: str, task_id: str, index: int
             db.commit()
         
         # Update task progress
-        update_task_progress(task_id, completed=False, failed=True)
+        update_task_completion(task_id, completed=False, failed=True)
         
         # Retry logic
         if self.request.retries < self.max_retries:
@@ -257,8 +257,8 @@ def generate_problems_batch(count: int, code_gen_ratio: float = 0.5) -> str:
         db.close()
 
 
-def update_task_progress(task_id: str, completed: bool, failed: bool):
-    """Update generation task progress"""
+def update_task_completion(task_id: str, completed: bool, failed: bool):
+    """Update generation task completion counts"""
     db = SessionLocal()
     
     try:
@@ -272,6 +272,8 @@ def update_task_progress(task_id: str, completed: bool, failed: bool):
             # Update status
             if task.completed_count + task.failed_count >= task.problem_count:
                 task.status = TaskStatus.COMPLETED
+                task.progress_percentage = 100
+                task.current_step = "✅ All problems generated!"
             
             db.commit()
     
