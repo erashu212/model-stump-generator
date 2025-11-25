@@ -37,7 +37,14 @@ def update_task_progress(task_id: str, progress: int, step: str, log_message: st
 
 
 @celery_app.task(bind=True, max_retries=3)
-def generate_and_validate_problem(self, subdomain: str, task_id: str, index: int, generator_name: str = "gemini") -> Dict[str, Any]:
+def generate_and_validate_problem(
+    self, 
+    subdomain: str, 
+    task_id: str, 
+    index: int, 
+    generator_name: str = "gemini",
+    retry_folder_path: str = None
+) -> Dict[str, Any]:
     """
     Generate and validate a single problem
     
@@ -46,6 +53,7 @@ def generate_and_validate_problem(self, subdomain: str, task_id: str, index: int
         task_id: Generation task ID
         index: Problem index in batch
         generator_name: "gemini" or "claude" - which model to use
+        retry_folder_path: If provided, skip generation and re-validate existing problem
     
     Returns:
         Dict with problem info and validation results
@@ -54,50 +62,62 @@ def generate_and_validate_problem(self, subdomain: str, task_id: str, index: int
     problem = None
     
     try:
-        # Step 1: Generate problem using specified generator
-        update_task_progress(task_id, 10, f"🎯 Generating with {generator_name.title()}...", 
-                           f"Starting generation for problem #{index + 1} using {generator_name}")
-        
-        # Import the appropriate service
-        if generator_name == "claude":
-            from app.services.claude_service import ClaudeService
-            generator = ClaudeService(model=settings.claude_model)
-        else:  # gemini
-            from app.services.gemini_service import GeminiService
-            generator = GeminiService(model=settings.gemini_model)
-        
-        if subdomain == "code-generation":
-            update_task_progress(task_id, 20, "💻 Creating solution code...", 
-                               f"Generating {subdomain} problem")
-            problem_name, problem_txt, main_py, test_py, metadata = generator.generate_code_generation_problem()
+        # Check if this is a retry with existing problem
+        if retry_folder_path:
+            update_task_progress(task_id, 10, "🔄 Retrying validation...", 
+                               f"Re-testing existing problem at {retry_folder_path}")
+            folder_path = retry_folder_path
+            problem_name = Path(retry_folder_path).name
             
-            # Validate problem quality
-            update_task_progress(task_id, 40, "🔍 Validating problem quality...", 
-                               f"Checking requirements for: {problem_name}")
-            is_valid, validation_issues = problem_validator.validate_problem(problem_txt, main_py, test_py)
+            # Skip to validation step
+            goto_validation = True
+        else:
+            goto_validation = False
+        # Step 1: Generate problem (skip if retrying)
+        if not goto_validation:
+            update_task_progress(task_id, 10, f"🎯 Generating with {generator_name.title()}...", 
+                               f"Starting generation for problem #{index + 1} using {generator_name}")
             
-            if not is_valid:
-                # Problem failed validation - reject it
-                validation_report = problem_validator.format_validation_report(validation_issues)
-                raise ValueError(f"Problem failed quality validation:\n{validation_report}")
+            # Import the appropriate service
+            if generator_name == "claude":
+                from app.services.claude_service import ClaudeService
+                generator = ClaudeService(model=settings.claude_model)
+            else:  # gemini
+                from app.services.gemini_service import GeminiService
+                generator = GeminiService(model=settings.gemini_model)
             
-            update_task_progress(task_id, 50, "📝 Writing problem files...", 
-                               f"Problem validated: {problem_name}")
-            # Create problem folder and files
-            folder_path = problem_service.create_code_generation_problem(
-                problem_name, problem_txt, main_py, test_py, metadata
-            )
-        else:  # self-repair
-            update_task_progress(task_id, 20, "🐛 Creating buggy code...", 
-                               f"Generating {subdomain} problem")
-            problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata = generator.generate_self_repair_problem()
-            
-            update_task_progress(task_id, 50, "📝 Writing problem files...", 
-                               f"Problem generated: {problem_name}")
-            # Create problem folder and files
-            folder_path = problem_service.create_self_repair_problem(
-                problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata
-            )
+            if subdomain == "code-generation":
+                update_task_progress(task_id, 20, "💻 Creating solution code...", 
+                                   f"Generating {subdomain} problem")
+                problem_name, problem_txt, main_py, test_py, metadata = generator.generate_code_generation_problem()
+                
+                # Validate problem quality
+                update_task_progress(task_id, 40, "🔍 Validating problem quality...", 
+                                   f"Checking requirements for: {problem_name}")
+                is_valid, validation_issues = problem_validator.validate_problem(problem_txt, main_py, test_py)
+                
+                if not is_valid:
+                    # Problem failed validation - reject it
+                    validation_report = problem_validator.format_validation_report(validation_issues)
+                    raise ValueError(f"Problem failed quality validation:\n{validation_report}")
+                
+                update_task_progress(task_id, 50, "📝 Writing problem files...", 
+                                   f"Problem validated: {problem_name}")
+                # Create problem folder and files
+                folder_path = problem_service.create_code_generation_problem(
+                    problem_name, problem_txt, main_py, test_py, metadata
+                )
+            else:  # self-repair
+                update_task_progress(task_id, 20, "🐛 Creating buggy code...", 
+                                   f"Generating {subdomain} problem")
+                problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata = generator.generate_self_repair_problem()
+                
+                update_task_progress(task_id, 50, "📝 Writing problem files...", 
+                                   f"Problem generated: {problem_name}")
+                # Create problem folder and files
+                folder_path = problem_service.create_self_repair_problem(
+                    problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata
+                )
         
         # Step 2: Save to database
         problem = Problem(

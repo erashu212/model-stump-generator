@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
-import { generateProblems, getTaskStatus, listProblems, getProblem, listProblemFiles, downloadProblemFile, exportProblem } from '../services/api';
+import { generateProblems, getTaskStatus, listProblems, getProblem, listProblemFiles, downloadProblemFile, exportProblem, retryProblem } from '../services/api';
 import ProgressTracker from './ProgressTracker';
 
 function Dashboard() {
@@ -77,6 +77,19 @@ function Dashboard() {
     } catch (err) {
       console.error('Failed to generate problems:', err);
       setGenerating(false);
+    }
+  };
+
+  const handleRetryProblem = async (problemId, event) => {
+    event.stopPropagation(); // Prevent card click
+    try {
+      const response = await retryProblem(problemId);
+      alert(`Retry started! Task ID: ${response.task_id}`);
+      // Refresh problems list
+      loadProblems();
+    } catch (err) {
+      console.error('Failed to retry problem:', err);
+      alert('Failed to retry problem. Check console for details.');
     }
   };
 
@@ -331,7 +344,19 @@ function Dashboard() {
 
                   <div className="flex justify-between items-center text-sm text-gray-500">
                     <span>📅 {new Date(problem.created_at).toLocaleDateString()}</span>
-                    <span className="text-blue-600 font-medium group-hover:underline">View Files →</span>
+                    <div className="flex items-center gap-2">
+                      {/* Show retry button for failed/validating problems */}
+                      {(problem.status === 'failed' || problem.status === 'validating') && (
+                        <button
+                          onClick={(e) => handleRetryProblem(problem.id, e)}
+                          className="px-3 py-1 bg-yellow-500 hover:bg-yellow-600 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1"
+                          title="Retry validation"
+                        >
+                          🔄 Retry
+                        </button>
+                      )}
+                      <span className="text-blue-600 font-medium group-hover:underline">View Files →</span>
+                    </div>
                   </div>
                 </div>
               </div>

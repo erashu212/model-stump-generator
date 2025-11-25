@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSock
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from pathlib import Path
+from datetime import datetime
 import zipfile
 import tempfile
 import shutil
@@ -484,6 +485,50 @@ async def get_competitive_problem_details(
             }
             for tr in test_results
         ],
+    }
+
+
+@router.post("/problems/{problem_id}/retry")
+async def retry_problem_validation(problem_id: int, db: Session = Depends(get_db)):
+    """
+    Retry validation for an existing problem (re-test golden solution and validator model).
+    This does NOT regenerate the problem, just re-runs the tests.
+    """
+    # Get the problem
+    problem = db.query(Problem).filter(Problem.id == problem_id).first()
+    if not problem:
+        raise HTTPException(status_code=404, detail="Problem not found")
+    
+    # Create a new task for retry
+    from app.tasks.worker_tasks import generate_and_validate_problem
+    
+    # Trigger retry with existing folder path
+    task = generate_and_validate_problem.apply_async(
+        args=[problem.subdomain, f"retry-{problem.id}", 0, problem.generator_name or "gemini"],
+        kwargs={"retry_folder_path": problem.folder_path}
+    )
+    
+    # Create task record
+    task_record = GenerationTask(
+        task_id=task.id,
+        status=TaskStatus.IN_PROGRESS,
+        problem_count=1,
+        code_gen_count=1 if problem.subdomain == "code-generation" else 0,
+        self_repair_count=0 if problem.subdomain == "code-generation" else 1,
+        progress_percentage=0,
+        current_step="🔄 Retrying validation...",
+        activity_log=[{
+            "timestamp": datetime.utcnow().isoformat(),
+            "message": f"Retrying validation for problem: {problem.name}"
+        }]
+    )
+    db.add(task_record)
+    db.commit()
+    
+    return {
+        "task_id": task.id,
+        "message": f"Retry started for problem: {problem.name}",
+        "problem_id": problem_id
     }
 
 

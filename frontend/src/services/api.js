@@ -65,5 +65,11 @@ export const getStats = async () => {
   return response.data;
 };
 
+// Retry problem validation
+export const retryProblem = async (problemId) => {
+  const response = await api.post(`/problems/${problemId}/retry`);
+  return response.data;
+};
+
 export default api;
 
