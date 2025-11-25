@@ -1,12 +1,14 @@
 """API routes"""
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from pathlib import Path
 import zipfile
 import tempfile
 import shutil
+import json
+import asyncio
 
 from app.database import get_db
 from app.models import Problem, GenerationTask, TestResult, ProblemStatus
@@ -22,6 +24,33 @@ from app.tasks.competitive_tasks import generate_competitive_problem_task
 from app.services.problem_service import problem_service
 
 router = APIRouter()
+
+# WebSocket connection manager
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: dict[str, List[WebSocket]] = {}
+
+    async def connect(self, websocket: WebSocket, task_id: str):
+        await websocket.accept()
+        if task_id not in self.active_connections:
+            self.active_connections[task_id] = []
+        self.active_connections[task_id].append(websocket)
+
+    def disconnect(self, websocket: WebSocket, task_id: str):
+        if task_id in self.active_connections:
+            self.active_connections[task_id].remove(websocket)
+            if not self.active_connections[task_id]:
+                del self.active_connections[task_id]
+
+    async def send_update(self, task_id: str, message: dict):
+        if task_id in self.active_connections:
+            for connection in self.active_connections[task_id]:
+                try:
+                    await connection.send_json(message)
+                except:
+                    pass
+
+manager = ConnectionManager()
 
 
 @router.post("/generate", response_model=GenerateProblemsResponse)
@@ -456,4 +485,60 @@ async def get_competitive_problem_details(
             for tr in test_results
         ],
     }
+
+
+@router.websocket("/ws/{task_id}")
+async def websocket_endpoint(websocket: WebSocket, task_id: str):
+    """
+    WebSocket endpoint for real-time task progress updates
+    """
+    await manager.connect(websocket, task_id)
+    try:
+        # Send initial connection confirmation
+        await websocket.send_json({
+            "type": "connected",
+            "task_id": task_id,
+            "message": "Connected to task updates"
+        })
+        
+        # Keep connection alive and send periodic updates
+        while True:
+            # Get task status from database
+            from app.database import SessionLocal
+            db = SessionLocal()
+            try:
+                task = db.query(GenerationTask).filter(GenerationTask.task_id == task_id).first()
+                if task:
+                    await websocket.send_json({
+                        "type": "progress",
+                        "task_id": task_id,
+                        "status": task.status.value,
+                        "progress_percentage": task.progress_percentage or 0,
+                        "current_step": task.current_step,
+                        "activity_log": task.activity_log or [],
+                        "estimated_time_remaining": task.estimated_time_remaining,
+                        "completed_count": task.completed_count,
+                        "failed_count": task.failed_count,
+                        "problem_count": task.problem_count
+                    })
+                    
+                    # If task is completed or failed, send final message
+                    if task.status.value in ["completed", "failed"]:
+                        await websocket.send_json({
+                            "type": "complete",
+                            "task_id": task_id,
+                            "status": task.status.value
+                        })
+                        break
+            finally:
+                db.close()
+            
+            # Wait before next update
+            await asyncio.sleep(1)
+            
+    except WebSocketDisconnect:
+        manager.disconnect(websocket, task_id)
+    except Exception as e:
+        print(f"WebSocket error: {e}")
+        manager.disconnect(websocket, task_id)
 

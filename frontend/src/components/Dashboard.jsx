@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
 import { generateProblems, getTaskStatus, listProblems, getProblem, listProblemFiles, downloadProblemFile, exportProblem } from '../services/api';
+import ProgressTracker from './ProgressTracker';
 
 function Dashboard() {
   const [stats, setStats] = useState({ total: 0, accepted: 0, rejected: 0, failed: 0 });
@@ -17,8 +18,8 @@ function Dashboard() {
   const [activeTab, setActiveTab] = useState('files'); // 'files' or 'results'
   
   const [formData, setFormData] = useState({
-    problemCount: 5,
-    codeGenRatio: 0.7,
+    problemCount: 3,
+    codeGenRatio: 1,
   });
 
   useEffect(() => {
@@ -230,6 +231,20 @@ function Dashboard() {
               </div>
             </div>
           </div>
+
+          {/* Progress Tracker - Show when generating */}
+          {generating && activeTask && (
+            <div className="bg-white/10 backdrop-blur-lg rounded-3xl p-8 border border-white/20 mt-6">
+              <ProgressTracker 
+                taskId={activeTask} 
+                onComplete={() => {
+                  setGenerating(false);
+                  setActiveTask(null);
+                  loadProblems();
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
 

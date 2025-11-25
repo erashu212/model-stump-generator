@@ -2,6 +2,7 @@
 import traceback
 from typing import Dict, Any
 from celery import group
+from datetime import datetime
 
 from app.tasks.celery_app import celery_app
 from app.services.problem_generator_factory import get_generator_instance
@@ -10,6 +11,28 @@ from app.services.problem_service import problem_service
 from app.database import SessionLocal
 from app.models import Problem, TestResult, GenerationTask, ProblemStatus, TaskStatus
 from app.config import settings
+
+
+def update_task_progress(task_id: str, progress: int, step: str, log_message: str = None):
+    """Update task progress in database"""
+    db = SessionLocal()
+    try:
+        task = db.query(GenerationTask).filter(GenerationTask.task_id == task_id).first()
+        if task:
+            task.progress_percentage = progress
+            task.current_step = step
+            
+            if log_message:
+                activity_log = task.activity_log or []
+                activity_log.append({
+                    "timestamp": datetime.utcnow().isoformat(),
+                    "message": log_message
+                })
+                task.activity_log = activity_log
+            
+            db.commit()
+    finally:
+        db.close()
 
 
 @celery_app.task(bind=True, max_retries=3)
@@ -30,18 +53,28 @@ def generate_and_validate_problem(self, subdomain: str, task_id: str, index: int
     
     try:
         # Step 1: Generate problem using configured generator (Gemini or OpenAI)
+        update_task_progress(task_id, 10, "🎯 Generating problem statement...", 
+                           f"Starting generation for problem #{index + 1}")
         generator = get_generator_instance()
         
         if subdomain == "code-generation":
+            update_task_progress(task_id, 20, "💻 Creating solution code...", 
+                               f"Generating {subdomain} problem")
             problem_name, problem_txt, main_py, test_py, metadata = generator.generate_code_generation_problem()
             
+            update_task_progress(task_id, 50, "📝 Writing problem files...", 
+                               f"Problem generated: {problem_name}")
             # Create problem folder and files
             folder_path = problem_service.create_code_generation_problem(
                 problem_name, problem_txt, main_py, test_py, metadata
             )
         else:  # self-repair
+            update_task_progress(task_id, 20, "🐛 Creating buggy code...", 
+                               f"Generating {subdomain} problem")
             problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata = generator.generate_self_repair_problem()
             
+            update_task_progress(task_id, 50, "📝 Writing problem files...", 
+                               f"Problem generated: {problem_name}")
             # Create problem folder and files
             folder_path = problem_service.create_self_repair_problem(
                 problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata
@@ -60,10 +93,15 @@ def generate_and_validate_problem(self, subdomain: str, task_id: str, index: int
         db.refresh(problem)
         
         # Step 3: Validate with test runner
+        update_task_progress(task_id, 70, "🧪 Running tests...", 
+                           f"Validating problem: {problem_name}")
         if subdomain == "code-generation":
             passed, failed, total, output, error_details = test_runner.validate_code_generation_problem(folder_path)
         else:  # self-repair
             passed, failed, total, output, error_details = test_runner.validate_self_repair_problem(folder_path)
+        
+        update_task_progress(task_id, 90, "✅ Validating with Claude Sonnet...", 
+                           f"Tests: {passed}/{total} passed")
         
         # Step 4: Save test results
         test_result = TestResult(
@@ -152,12 +190,20 @@ def generate_problems_batch(count: int, code_gen_ratio: float = 0.5) -> str:
             status=TaskStatus.IN_PROGRESS,
             problem_count=count,
             code_gen_count=code_gen_count,
-            self_repair_count=self_repair_count
+            self_repair_count=self_repair_count,
+            progress_percentage=0,
+            current_step="🚀 Starting problem generation...",
+            activity_log=[{
+                "timestamp": datetime.utcnow().isoformat(),
+                "message": f"Starting batch generation of {count} problems"
+            }]
         )
         db.add(task)
         db.commit()
         
         task_id = task.task_id
+        update_task_progress(task_id, 5, "📋 Preparing generation tasks...", 
+                           f"Creating {count} generation tasks")
         
         # Create task list
         tasks = []
