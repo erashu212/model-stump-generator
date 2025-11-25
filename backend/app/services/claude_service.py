@@ -6,8 +6,10 @@ challenging coding problems for LiveCodeBench.
 """
 
 import re
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, Tuple
 from anthropic import Anthropic
+from datetime import datetime
+import os
 
 from app.config import settings
 
@@ -28,17 +30,12 @@ class ClaudeService:
         self.client = Anthropic(api_key=settings.anthropic_api_key)
         self.model = model or "claude-opus-4-20250514"
 
-    def generate_code_generation_problem(self) -> Dict[str, Any]:
+    def generate_code_generation_problem(self) -> Tuple[str, str, str, str, Dict[str, Any]]:
         """
         Generate a code generation problem.
 
         Returns:
-            Dictionary containing:
-                - problem_statement: Natural language description
-                - solution: Reference implementation
-                - tests: Test cases
-                - entry_point: Function name
-                - metadata: Problem metadata
+            Tuple of (problem_name, problem_txt, main_py, test_py, metadata)
         """
         prompt = self._get_code_generation_prompt()
 
@@ -52,24 +49,31 @@ class ClaudeService:
             )
 
             content = response.content[0].text
-            return self._parse_problem_response(content, "code-generation")
+            parsed = self._parse_problem_response(content, "code-generation")
+            
+            # Convert dict to tuple format to match Gemini's interface
+            problem_name = self._generate_problem_name()
+            problem_txt = parsed["problem_statement"]
+            main_py = parsed["solution"]
+            test_py = parsed["tests"]
+            metadata = {
+                "difficulty": "hard",
+                "generator": "claude",
+                "model": self.model,
+                "entry_point": parsed["entry_point"]
+            }
+            
+            return (problem_name, problem_txt, main_py, test_py, metadata)
 
         except Exception as e:
             raise RuntimeError(f"Failed to generate problem with Claude: {e}")
 
-    def generate_self_repair_problem(self) -> Dict[str, Any]:
+    def generate_self_repair_problem(self) -> Tuple[str, str, str, str, str, str, Dict[str, Any]]:
         """
         Generate a self-repair problem.
 
         Returns:
-            Dictionary containing:
-                - problem_statement: Natural language description
-                - solution: Correct implementation
-                - buggy_code: Buggy implementation
-                - error_message: Error feedback
-                - tests: Test cases
-                - entry_point: Function name
-                - metadata: Problem metadata
+            Tuple of (problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata)
         """
         prompt = self._get_self_repair_prompt()
 
@@ -83,7 +87,23 @@ class ClaudeService:
             )
 
             content = response.content[0].text
-            return self._parse_problem_response(content, "self-repair")
+            parsed = self._parse_problem_response(content, "self-repair")
+            
+            # Convert dict to tuple format to match Gemini's interface
+            problem_name = self._generate_problem_name()
+            problem_txt = parsed["problem_statement"]
+            buggy_py = parsed.get("buggy_code", "")
+            error_txt = parsed.get("error_message", "")
+            main_py = parsed["solution"]
+            test_py = parsed["tests"]
+            metadata = {
+                "difficulty": "hard",
+                "generator": "claude",
+                "model": self.model,
+                "entry_point": parsed["entry_point"]
+            }
+            
+            return (problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata)
 
         except Exception as e:
             raise RuntimeError(f"Failed to generate problem with Claude: {e}")
@@ -324,6 +344,22 @@ ENTRY_POINT: solve
 
         return result
 
+    def _generate_problem_name(self) -> str:
+        """Generate a unique problem name."""
+        import random
+        import string
+        
+        # Get current date
+        date_str = datetime.now().strftime("%Y-%m-%d")
+        
+        # Get username from environment or use default
+        username = os.getenv("USER", "user")
+        
+        # Generate random suffix
+        suffix = ''.join(random.choices(string.ascii_lowercase, k=8))
+        
+        return f"{date_str}-{username}-claude-{suffix}"
+    
     def _extract_entry_point(self, code: str) -> str:
         """Extract the main function name from code"""
         # First, try to find 'solve' function (preferred entry point)
