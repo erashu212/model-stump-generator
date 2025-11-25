@@ -52,11 +52,12 @@ class ClaudeService:
             parsed = self._parse_problem_response(content, "code-generation")
             
             # Convert dict to tuple format to match Gemini's interface
-            problem_name = self._generate_problem_name()
+            problem_name = parsed.get("problem_name") or self._generate_problem_name()
             problem_txt = parsed["problem_statement"]
             main_py = parsed["solution"]
             test_py = parsed["tests"]
             metadata = {
+                "name": problem_name,
                 "difficulty": "hard",
                 "generator": "claude",
                 "model": self.model,
@@ -90,13 +91,14 @@ class ClaudeService:
             parsed = self._parse_problem_response(content, "self-repair")
             
             # Convert dict to tuple format to match Gemini's interface
-            problem_name = self._generate_problem_name()
+            problem_name = parsed.get("problem_name") or self._generate_problem_name()
             problem_txt = parsed["problem_statement"]
             buggy_py = parsed.get("buggy_code", "")
             error_txt = parsed.get("error_message", "")
             main_py = parsed["solution"]
             test_py = parsed["tests"]
             metadata = {
+                "name": problem_name,
                 "difficulty": "hard",
                 "generator": "claude",
                 "model": self.model,
@@ -272,6 +274,8 @@ MAKE THEM SIGNIFICANTLY HARDER:
 
 **OUTPUT FORMAT:**
 ```
+PROBLEM_NAME: short-kebab-case-name
+
 PROBLEM_STATEMENT:
 [Your problem description with function signature]
 
@@ -368,6 +372,8 @@ Your problem will be AUTO-VALIDATED. Failures will be REJECTED."""
 
 **OUTPUT FORMAT:**
 ```
+PROBLEM_NAME: short-kebab-case-name
+
 PROBLEM_STATEMENT:
 [Your problem description]
 
@@ -418,6 +424,10 @@ Your correct solution MUST be perfect - this is non-negotiable.
         Returns:
             Structured problem dictionary
         """
+        # Extract problem name
+        name_match = re.search(r"PROBLEM_NAME:\s*(.+)", content)
+        problem_name = name_match.group(1).strip() if name_match else None
+        
         # Extract problem statement
         problem_match = re.search(
             r"PROBLEM_STATEMENT:\s*\n(.*?)(?=BUGGY_CODE:|SOLUTION:)",
@@ -447,6 +457,7 @@ Your correct solution MUST be perfect - this is non-negotiable.
             entry_point = self._extract_entry_point(solution)
 
         result = {
+            "problem_name": problem_name,
             "problem_statement": problem_statement,
             "solution": solution,
             "tests": tests,
