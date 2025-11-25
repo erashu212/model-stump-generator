@@ -509,10 +509,13 @@ async def retry_problem_validation(problem_id: int, db: Session = Depends(get_db
     # Create a new task for retry
     from app.tasks.worker_tasks import generate_and_validate_problem
     
-    # Trigger retry with existing folder path
+    # Trigger retry with existing folder path and problem_id
     task = generate_and_validate_problem.apply_async(
         args=[problem.subdomain, f"retry-{problem.id}", 0, problem.generator_name or "gemini"],
-        kwargs={"retry_folder_path": problem.folder_path}
+        kwargs={
+            "retry_folder_path": problem.folder_path,
+            "retry_problem_id": problem.id  # Pass existing problem ID
+        }
     )
     
     # Create task record

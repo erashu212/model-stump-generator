@@ -39,12 +39,13 @@ def update_task_progress(task_id: str, progress: int, step: str, log_message: st
 
 @celery_app.task(bind=True, max_retries=3)
 def generate_and_validate_problem(
-    self, 
+    self,
     subdomain: str, 
     task_id: str, 
     index: int, 
     generator_name: str = "gemini",
-    retry_folder_path: str = None
+    retry_folder_path: str = None,
+    retry_problem_id: int = None
 ) -> Dict[str, Any]:
     """
     Generate and validate a single problem
@@ -55,16 +56,22 @@ def generate_and_validate_problem(
         index: Problem index in batch
         generator_name: "gemini" or "claude" - which model to use
         retry_folder_path: If provided, skip generation and re-validate existing problem
+        retry_problem_id: If provided, update existing problem instead of creating new one
     
     Returns:
         Dict with problem info and validation results
     """
+    import logging
+    logger = logging.getLogger(__name__)
+    
     db = SessionLocal()
     problem = None
     
     try:
         # Check if this is a retry with existing problem
         if retry_folder_path:
+            logger.info(f"🔄 Retrying validation for problem at {retry_folder_path}")
+            print(f"🔄 Retrying validation for problem at {retry_folder_path}", flush=True)
             update_task_progress(task_id, 10, "🔄 Retrying validation...", 
                                f"Re-testing existing problem at {retry_folder_path}")
             folder_path = retry_folder_path
@@ -130,20 +137,36 @@ def generate_and_validate_problem(
                     problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata
                 )
         
-        # Step 2: Save to database
-        problem = Problem(
-            name=problem_name,
-            subdomain=subdomain,
-            status=ProblemStatus.VALIDATING,
-            folder_path=folder_path,
-            metadata_json=metadata,
-            generator_name=generator_name  # Track which model generated this
-        )
-        db.add(problem)
-        db.commit()
-        db.refresh(problem)
+        # Step 2: Save to database (update existing or create new)
+        if retry_problem_id:
+            # Update existing problem
+            logger.info(f"📝 Updating existing problem ID: {retry_problem_id}")
+            print(f"📝 Updating existing problem ID: {retry_problem_id}", flush=True)
+            problem = db.query(Problem).filter(Problem.id == retry_problem_id).first()
+            if not problem:
+                raise ValueError(f"Problem ID {retry_problem_id} not found for retry")
+            problem.status = ProblemStatus.VALIDATING
+            problem.error_message = None  # Clear previous error
+            db.commit()
+        else:
+            # Create new problem
+            logger.info(f"📝 Creating new problem: {problem_name}")
+            print(f"📝 Creating new problem: {problem_name}", flush=True)
+            problem = Problem(
+                name=problem_name,
+                subdomain=subdomain,
+                status=ProblemStatus.VALIDATING,
+                folder_path=folder_path,
+                metadata_json=metadata,
+                generator_name=generator_name
+            )
+            db.add(problem)
+            db.commit()
+            db.refresh(problem)
         
         # Step 3: Validate golden solution passes ALL tests
+        logger.info(f"🧪 Testing golden solution for: {problem_name}")
+        print(f"🧪 Testing golden solution for: {problem_name}", flush=True)
         update_task_progress(task_id, 60, "🧪 Testing golden solution...", 
                            f"Validating reference solution for: {problem_name}")
         if subdomain == "code-generation":
@@ -151,8 +174,13 @@ def generate_and_validate_problem(
         else:  # self-repair
             passed, failed, total, output, error_details = test_runner.validate_self_repair_problem(folder_path)
         
+        logger.info(f"📊 Golden solution results: {passed}/{total} passed, {failed} failed")
+        print(f"📊 Golden solution results: {passed}/{total} passed, {failed} failed", flush=True)
+        
         # Golden solution MUST pass all tests
         if failed > 0:
+            logger.warning(f"❌ Golden solution FAILED {failed}/{total} tests")
+            print(f"❌ Golden solution FAILED {failed}/{total} tests", flush=True)
             problem.status = ProblemStatus.FAILED
             problem.error_message = f"Golden solution failed {failed}/{total} tests. This is a bad generation."
             
@@ -178,6 +206,8 @@ def generate_and_validate_problem(
                 "subdomain": subdomain
             }
         
+        logger.info(f"✅ Golden solution PASSED all {total} tests")
+        print(f"✅ Golden solution PASSED all {total} tests", flush=True)
         update_task_progress(task_id, 70, "✅ Golden solution passed all tests!", 
                            f"Reference solution: {passed}/{total} passed")
         
@@ -195,6 +225,8 @@ def generate_and_validate_problem(
         db.commit()
         
         # Step 4: Now test with Claude Sonnet 4.5 (solving from scratch)
+        logger.info(f"🤖 Testing with Claude Sonnet 4.5 validator")
+        print(f"🤖 Testing with Claude Sonnet 4.5 validator", flush=True)
         update_task_progress(task_id, 80, "🤖 Testing with Claude Sonnet 4.5...", 
                            f"Sending problem to Claude to solve from scratch")
         
