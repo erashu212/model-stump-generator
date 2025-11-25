@@ -70,10 +70,20 @@ def generate_and_validate_problem(
             folder_path = retry_folder_path
             problem_name = Path(retry_folder_path).name
             
+            # Load metadata from existing problem folder
+            metadata_path = Path(retry_folder_path) / "metadata.json"
+            if metadata_path.exists():
+                import json
+                with open(metadata_path, 'r') as f:
+                    metadata = json.load(f)
+            else:
+                metadata = {"name": problem_name, "subdomain": subdomain}
+            
             # Skip to validation step
             goto_validation = True
         else:
             goto_validation = False
+            metadata = None
         # Step 1: Generate problem (skip if retrying)
         if not goto_validation:
             update_task_progress(task_id, 10, f"🎯 Generating with {generator_name.title()}...", 
