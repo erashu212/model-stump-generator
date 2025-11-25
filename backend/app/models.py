@@ -89,6 +89,13 @@ class GenerationTask(Base):
     failed_count = Column(Integer, nullable=False, default=0)
     code_gen_count = Column(Integer, nullable=False, default=0)
     self_repair_count = Column(Integer, nullable=False, default=0)
+    
+    # Progress tracking fields
+    current_step = Column(String, nullable=True)  # e.g., "Generating problem statement..."
+    progress_percentage = Column(Integer, nullable=False, default=0)  # 0-100
+    activity_log = Column(JSON, nullable=True, default=list)  # List of log entries
+    estimated_time_remaining = Column(Integer, nullable=True)  # Seconds
+    
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
