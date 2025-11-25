@@ -149,7 +149,7 @@ function Dashboard() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="text-center mb-8">
             <h1 className="text-5xl font-bold mb-3 bg-clip-text text-transparent bg-gradient-to-r from-white to-blue-100">
-              🚀 AI Problem Generator
+              🚀 Claude Sonnet 4.5 Model Stumper
             </h1>
             <p className="text-xl text-blue-100">
               Generate challenging LeetCode-style problems that stump Claude Sonnet 4.5
@@ -292,10 +292,19 @@ function Dashboard() {
                     </div>
                   </div>
 
-                  <div className="mb-4">
+                  <div className="mb-4 flex gap-2 flex-wrap">
                     <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
                       {problem.subdomain === 'code-generation' ? '💻 Code Gen' : '🔧 Self-Repair'}
                     </span>
+                    {problem.generator_name && (
+                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
+                        problem.generator_name === 'gemini' 
+                          ? 'bg-purple-50 text-purple-700 border border-purple-200' 
+                          : 'bg-orange-50 text-orange-700 border border-orange-200'
+                      }`}>
+                        {problem.generator_name === 'gemini' ? '✨ Gemini' : '🤖 Claude'}
+                      </span>
+                    )}
                   </div>
 
                   {problem.claude_passed !== null && (
@@ -371,6 +380,11 @@ function Dashboard() {
                           <span className="px-3 py-1 rounded-full text-xs font-medium bg-white/20 border-white/30 text-white">
                             {selectedProblem?.subdomain}
                           </span>
+                          {selectedProblem?.generator_name && (
+                            <span className="px-3 py-1 rounded-full text-xs font-medium bg-white/20 border-white/30 text-white">
+                              {selectedProblem.generator_name === 'gemini' ? '✨ Gemini' : '🤖 Claude'}
+                            </span>
+                          )}
                           <span className="px-3 py-1 rounded-full text-xs font-medium bg-orange-500/30 border-orange-300/30 text-white">
                             🔥 HARD
                           </span>
