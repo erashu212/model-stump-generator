@@ -190,7 +190,6 @@ def generate_and_validate_problem(
         
         try:
             from app.services.claude_service import ClaudeService
-            from pathlib import Path
             import tempfile
             import shutil
             import subprocess
