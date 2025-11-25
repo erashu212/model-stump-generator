@@ -94,11 +94,13 @@ class ClaudeService:
 
 Your goal is to create EXTREMELY CHALLENGING problems that will stump even the most advanced models like Claude Sonnet 4.5, GPT-4, and DeepSeek.
 
+**CRITICAL: Your reference solution MUST be 100% correct and pass ALL test cases. The difficulty comes from the ALGORITHMIC COMPLEXITY of the problem, NOT from incorrect or tricky test cases.**
+
 Key principles:
-1. **Inherent Complexity**: Problems should require deep algorithmic thinking, NOT artificial complexity from layering unrelated constraints
-2. **Creativity**: Use novel problem formulations, not standard LeetCode patterns
-3. **Edge Cases**: Include subtle edge cases that models often miss
-4. **Correctness**: Your reference solution must be 100% correct
+1. **Correctness First**: Your reference solution must pass ALL tests - verify this!
+2. **Inherent Complexity**: Problems should require deep algorithmic thinking, NOT artificial complexity from layering unrelated constraints
+3. **Creativity**: Use novel problem formulations, not standard LeetCode patterns
+4. **Edge Cases**: Include subtle edge cases that models often miss - but test cases must be CORRECT
 5. **Clarity**: Problem statements must be COMPLETELY UNAMBIGUOUS - specify exact input/output format, constraints, and edge case behavior
 
 Focus on:
@@ -162,14 +164,16 @@ ENTRY_POINT: solve
 ```
 
 **IMPORTANT:**
-- Make it HARD - should stump Claude Sonnet 4.5
+- Your REFERENCE SOLUTION must be 100% CORRECT and pass ALL test cases - VERIFY THIS!
+- Make it HARD through ALGORITHMIC COMPLEXITY, not through incorrect test cases
+- The difficulty is in SOLVING the problem, not in guessing what the test expects
 - Use creative problem formulations with INHERENT algorithmic complexity
-- Include tricky edge cases
-- Ensure solution is 100% correct
+- Include tricky edge cases - but test cases must be CORRECT
 - Problem statement must be UNAMBIGUOUS (specify all edge cases)
 - Function signature must use full type annotations
 - Include 2-3 example test cases in problem statement
-- Test suite must have 10-15 DIVERSE test cases covering all scenarios"""
+- Test suite must have 10-15 DIVERSE test cases covering all scenarios
+- When Claude Sonnet 4.5 tries to solve it FROM SCRATCH (without seeing your solution), it should struggle due to algorithmic difficulty"""
 
     def _get_self_repair_prompt(self) -> str:
         """Get prompt for self-repair problems."""

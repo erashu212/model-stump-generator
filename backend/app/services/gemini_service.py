@@ -105,8 +105,10 @@ class GeminiService:
 CRITICAL SUCCESS CRITERIA:
 - Your problem MUST be creative, novel, and NOT similar to existing LeetCode problems
 - The problem should require deep algorithmic insight that is non-obvious
-- At least 1-2 test cases should fail when Claude Sonnet 4.5 attempts to solve it
+- Your REFERENCE SOLUTION must be 100% CORRECT and pass ALL test cases
+- The problem should be HARD enough that Claude Sonnet 4.5 might fail 1-2 test cases when attempting to solve it
 - The problem should have subtle edge cases or require careful implementation
+- Test cases must be CORRECT - difficulty comes from the problem itself, NOT from wrong tests
 
 CREATIVITY GUIDELINES:
 - Combine multiple algorithmic concepts in unexpected ways (e.g., graph theory + number theory, dynamic programming + geometry)
@@ -116,24 +118,31 @@ CREATIVITY GUIDELINES:
 - Think about what makes problems hard for AI: ambiguous edge cases, multiple valid approaches with different complexities
 
 TECHNICAL REQUIREMENTS:
-1. The problem MUST be difficult enough to challenge Claude Sonnet 4.5 (at least 1 test should fail)
-2. Require deep, multi-step algorithmic thinking (Hard difficulty) - NOT artificial complexity from layering unrelated constraints
-3. The problem statement MUST follow the LiveCodeBench template format EXACTLY
-4. Use NAMED PARAMETERS ONLY (no *args, **kwargs, or unnamed parameters)
-5. All parameters must be typed with Python type hints, and function return type must be specified
-6. Include EXACTLY 10-15 comprehensive test cases using unittest that cover diverse scenarios
-7. Include 2-3 example test cases in the problem statement as assert statements (including edge cases)
-8. Solution must be self-contained (no external dependencies, only standard library if needed)
-9. All code must be inside the solve function (or classes defined above it)
-10. No side effects, no print statements, no if __name__ == main in solution
+1. Your REFERENCE SOLUTION must be 100% CORRECT and pass ALL 10-15 test cases
+2. The problem should be HARD enough that when Claude Sonnet 4.5 tries to solve it FROM SCRATCH, it might fail 1-2 tests
+3. Difficulty comes from ALGORITHMIC COMPLEXITY, not from incorrect test cases
+4. Require deep, multi-step algorithmic thinking (Hard difficulty) - NOT artificial complexity from layering unrelated constraints
+5. The problem statement MUST follow the LiveCodeBench template format EXACTLY
+6. Use NAMED PARAMETERS ONLY (no *args, **kwargs, or unnamed parameters)
+7. All parameters must be typed with Python type hints, and function return type must be specified
+8. Include EXACTLY 10-15 comprehensive test cases using unittest that cover diverse scenarios
+9. ALL TEST CASES MUST BE CORRECT - verify your reference solution passes every single test
+10. Include 2-3 example test cases in the problem statement as assert statements (including edge cases)
+11. Solution must be self-contained (no external dependencies, only standard library if needed)
+12. All code must be inside the solve function (or classes defined above it)
+13. No side effects, no print statements, no if __name__ == main in solution
 
 QUALITY REQUIREMENTS (CRITICAL):
+✅ YOUR REFERENCE SOLUTION MUST PASS ALL TESTS - verify this before submitting
+✅ Test cases must be CORRECT - the difficulty is in solving the problem, not in guessing wrong test expectations
 ✅ Function signature MUST use Python type annotations (e.g., `def solve(*, nums: List[int], target: int) -> int:`)
 ✅ Problem statement MUST be unambiguous - specify exact input/output format, constraints, and edge case behavior
 ✅ Algorithmic complexity should be INHERENT to the problem, not from combining unrelated constraints
 ✅ Include 2-3 example test cases WITH expected outputs in the problem statement (not just the full test suite)
 ✅ Test suite MUST have 10-15 meaningfully DIFFERENT test cases covering all edge cases and scenarios
 ✅ Avoid artificial difficulty - focus on genuine algorithmic challenges (graph algorithms, DP, optimization, etc.)
+
+IMPORTANT: The goal is to create a problem that is ALGORITHMICALLY HARD to solve, not to trick with wrong test cases. Your reference solution should be the gold standard that passes everything.
 
 Format your response EXACTLY as follows:
 

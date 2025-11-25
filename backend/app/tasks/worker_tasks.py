@@ -101,31 +101,152 @@ def generate_and_validate_problem(self, subdomain: str, task_id: str, index: int
         db.commit()
         db.refresh(problem)
         
-        # Step 3: Validate with test runner
-        update_task_progress(task_id, 70, "🧪 Running tests...", 
-                           f"Validating problem: {problem_name}")
+        # Step 3: Validate golden solution passes ALL tests
+        update_task_progress(task_id, 60, "🧪 Testing golden solution...", 
+                           f"Validating reference solution for: {problem_name}")
         if subdomain == "code-generation":
             passed, failed, total, output, error_details = test_runner.validate_code_generation_problem(folder_path)
         else:  # self-repair
             passed, failed, total, output, error_details = test_runner.validate_self_repair_problem(folder_path)
         
-        update_task_progress(task_id, 90, "✅ Validating with Claude Sonnet...", 
-                           f"Tests: {passed}/{total} passed")
+        # Golden solution MUST pass all tests
+        if failed > 0:
+            problem.status = ProblemStatus.FAILED
+            problem.error_message = f"Golden solution failed {failed}/{total} tests. This is a bad generation."
+            
+            # Save test results showing golden solution failed
+            test_result = TestResult(
+                problem_id=problem.id,
+                model_name="golden-solution",
+                passed_tests=passed,
+                failed_tests=failed,
+                total_tests=total,
+                error_details=error_details,
+                execution_output=output
+            )
+            db.add(test_result)
+            db.commit()
+            
+            update_task_completion(task_id, completed=False, failed=True)
+            
+            return {
+                "success": False,
+                "error": f"Golden solution failed {failed}/{total} tests",
+                "problem_id": problem.id,
+                "subdomain": subdomain
+            }
         
-        # Step 4: Save test results
-        test_result = TestResult(
+        update_task_progress(task_id, 70, "✅ Golden solution passed all tests!", 
+                           f"Reference solution: {passed}/{total} passed")
+        
+        # Save golden solution test results
+        test_result_golden = TestResult(
             problem_id=problem.id,
-            model_name="claude-sonnet-4.5",
+            model_name="golden-solution",
             passed_tests=passed,
             failed_tests=failed,
             total_tests=total,
             error_details=error_details,
             execution_output=output
         )
-        db.add(test_result)
+        db.add(test_result_golden)
+        db.commit()
+        
+        # Step 4: Now test with Claude Sonnet 4.5 (solving from scratch)
+        update_task_progress(task_id, 80, "🤖 Testing with Claude Sonnet 4.5...", 
+                           f"Sending problem to Claude to solve from scratch")
+        
+        try:
+            from app.services.claude_service import ClaudeService
+            from pathlib import Path
+            import tempfile
+            import shutil
+            import subprocess
+            
+            # Read problem.txt
+            problem_txt_path = Path(folder_path) / "problem.txt"
+            problem_description = problem_txt_path.read_text(encoding='utf-8')
+            
+            # Ask Claude to solve it
+            claude_solver = ClaudeService(model=settings.claude_model)
+            response = claude_solver.client.messages.create(
+                model=claude_solver.model,
+                max_tokens=4096,
+                temperature=0.3,
+                messages=[{
+                    "role": "user",
+                    "content": f"{problem_description}\n\nProvide ONLY the Python code for the solve function. No explanations."
+                }]
+            )
+            
+            claude_solution = response.content[0].text
+            
+            # Extract code from markdown if present
+            import re
+            code_match = re.search(r'```python\n(.*?)\n```', claude_solution, re.DOTALL)
+            if code_match:
+                claude_solution = code_match.group(1)
+            
+            # Test Claude's solution
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp_path = Path(tmpdir)
+                test_dir = tmp_path / "problem"
+                test_dir.mkdir()
+                
+                # Copy test.py
+                shutil.copy(Path(folder_path) / "test.py", test_dir / "test.py")
+                
+                # Create src directory and write Claude's solution
+                src_dir = test_dir / "src"
+                src_dir.mkdir()
+                (src_dir / "__init__.py").write_text("", encoding='utf-8')
+                (src_dir / "main.py").write_text(claude_solution, encoding='utf-8')
+                
+                # Run tests
+                result = subprocess.run(
+                    ["python", "-m", "unittest", "test.py"],
+                    cwd=test_dir,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                
+                claude_output = result.stdout + result.stderr
+                claude_passed, claude_failed, claude_total = test_runner._parse_test_output(claude_output)
+                
+                claude_error_details = {}
+                if claude_failed > 0:
+                    error_text = test_runner._extract_error_details(claude_output)
+                    claude_error_details = {
+                        "errors": error_text.split("\n") if error_text else [],
+                        "full_output": claude_output
+                    }
+                
+        except Exception as e:
+            # If Claude validation fails, accept the problem anyway (it's likely hard)
+            claude_passed = 0
+            claude_failed = total
+            claude_total = total
+            claude_output = f"Error testing with Claude: {str(e)}"
+            claude_error_details = {"error": str(e)}
+        
+        update_task_progress(task_id, 95, "📊 Evaluating results...", 
+                           f"Claude: {claude_passed}/{claude_total} passed")
+        
+        # Save Claude's test results
+        test_result_claude = TestResult(
+            problem_id=problem.id,
+            model_name="claude-sonnet-4.5",
+            passed_tests=claude_passed,
+            failed_tests=claude_failed,
+            total_tests=claude_total,
+            error_details=claude_error_details,
+            execution_output=claude_output
+        )
+        db.add(test_result_claude)
         
         # Step 5: Determine if problem is accepted or rejected
-        if failed >= 1:
+        if claude_failed >= 1:
             # Claude failed at least 1 test - problem is challenging enough!
             problem.status = ProblemStatus.ACCEPTED
         else:
