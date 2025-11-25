@@ -51,10 +51,21 @@ class GeminiService:
     
     def _extract_entry_point(self, code: str) -> str:
         """Extract the main function name from code"""
-        # Look for function definitions
-        func_match = re.search(r'def\s+(\w+)\s*\(', code)
-        if func_match:
-            return func_match.group(1)
+        # First, try to find 'solve' function (preferred entry point)
+        if re.search(r'^def\s+solve\s*\(', code, re.MULTILINE):
+            return "solve"
+        
+        # Look for top-level function definitions (not indented, not __methods__)
+        func_matches = re.findall(r'^def\s+(\w+)\s*\(', code, re.MULTILINE)
+        if func_matches:
+            # Filter out dunder methods and prefer non-private functions
+            public_funcs = [f for f in func_matches if not f.startswith('_')]
+            if public_funcs:
+                return public_funcs[0]
+            # If only private functions, use the first one
+            if func_matches:
+                return func_matches[0]
+        
         return "solve"  # Default fallback
     
     def _ensure_test_imports(self, test_py: str, entry_point: str) -> str:

@@ -271,11 +271,13 @@ ENTRY_POINT: solve
         )
         tests = tests_match.group(1).strip() if tests_match else ""
 
-        # Extract entry point
+        # Extract entry point from response or from solution code
         entry_point_match = re.search(r"ENTRY_POINT:\s*(\w+)", content)
-        entry_point = (
-            entry_point_match.group(1).strip() if entry_point_match else "solve"
-        )
+        if entry_point_match:
+            entry_point = entry_point_match.group(1).strip()
+        else:
+            # Fallback: extract from solution code
+            entry_point = self._extract_entry_point(solution)
 
         result = {
             "problem_statement": problem_statement,
@@ -304,6 +306,25 @@ ENTRY_POINT: solve
 
         return result
 
+    def _extract_entry_point(self, code: str) -> str:
+        """Extract the main function name from code"""
+        # First, try to find 'solve' function (preferred entry point)
+        if re.search(r'^def\s+solve\s*\(', code, re.MULTILINE):
+            return "solve"
+        
+        # Look for top-level function definitions (not indented, not __methods__)
+        func_matches = re.findall(r'^def\s+(\w+)\s*\(', code, re.MULTILINE)
+        if func_matches:
+            # Filter out dunder methods and prefer non-private functions
+            public_funcs = [f for f in func_matches if not f.startswith('_')]
+            if public_funcs:
+                return public_funcs[0]
+            # If only private functions, use the first one
+            if func_matches:
+                return func_matches[0]
+        
+        return "solve"  # Default fallback
+    
     def _ensure_test_imports(self, test_code: str, entry_point: str) -> str:
         """
         Ensure test file has correct import statement.
