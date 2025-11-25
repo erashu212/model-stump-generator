@@ -41,8 +41,8 @@ def update_task_progress(task_id: str, progress: int, step: str, log_message: st
 def generate_and_validate_problem(
     self,
     subdomain: str, 
-    task_id: str, 
-    index: int, 
+    task_id: str = None,  # If None, use actual Celery task ID
+    index: int = 0, 
     generator_name: str = "gemini",
     retry_folder_path: str = None,
     retry_problem_id: int = None
@@ -63,6 +63,12 @@ def generate_and_validate_problem(
     """
     import logging
     logger = logging.getLogger(__name__)
+    
+    # Use actual Celery task ID if task_id not provided
+    if task_id is None:
+        task_id = self.request.id
+        logger.info(f"Using Celery task ID: {task_id}")
+        print(f"Using Celery task ID: {task_id}", flush=True)
     
     db = SessionLocal()
     problem = None

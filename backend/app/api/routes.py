@@ -510,19 +510,25 @@ async def retry_problem_validation(problem_id: int, db: Session = Depends(get_db
     from app.tasks.worker_tasks import generate_and_validate_problem
     
     # Trigger retry with existing folder path and problem_id
+    # Note: We'll use the actual Celery task ID, not a custom one
     task = generate_and_validate_problem.apply_async(
-        args=[problem.subdomain, f"retry-{problem.id}", 0, problem.generator_name or "gemini"],
         kwargs={
+            "subdomain": problem.subdomain,
+            "task_id": None,  # Will be set to actual task ID in worker
+            "index": 0,
+            "generator_name": problem.generator_name or "gemini",
             "retry_folder_path": problem.folder_path,
-            "retry_problem_id": problem.id  # Pass existing problem ID
+            "retry_problem_id": problem.id
         }
     )
     
-    # Create task record
+    # Create task record with actual Celery task ID
     task_record = GenerationTask(
-        task_id=task.id,
+        task_id=task.id,  # Use actual Celery task ID
         status=TaskStatus.IN_PROGRESS,
         problem_count=1,
+        completed_count=0,
+        failed_count=0,
         code_gen_count=1 if problem.subdomain == "code-generation" else 0,
         self_repair_count=0 if problem.subdomain == "code-generation" else 1,
         progress_percentage=0,
