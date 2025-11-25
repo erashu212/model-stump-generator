@@ -186,6 +186,7 @@ def generate_and_validate_problem(
         # Golden solution MUST pass all tests - try to fix up to 3 times
         max_fix_attempts = 3
         fix_attempt = 0
+        fix_history = []  # Track what we've tried
         
         while failed > 0 and fix_attempt < max_fix_attempts:
             fix_attempt += 1
@@ -219,7 +220,8 @@ def generate_and_validate_problem(
                     main_py_content,
                     test_py_content,
                     output,
-                    fix_attempt
+                    fix_attempt,
+                    fix_history  # Pass history of previous attempts
                 )
                 
                 # Write fixed solution
@@ -235,6 +237,15 @@ def generate_and_validate_problem(
                 
                 logger.info(f"📊 After fix: {passed}/{total} passed, {failed} failed")
                 print(f"📊 After fix: {passed}/{total} passed, {failed} failed", flush=True)
+                
+                # Record this attempt in history
+                fix_history.append({
+                    "attempt": fix_attempt,
+                    "solution": fixed_solution,
+                    "output": output,
+                    "passed": passed,
+                    "failed": failed
+                })
                 
             except Exception as e:
                 logger.error(f"Failed to fix solution: {e}")

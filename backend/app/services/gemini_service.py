@@ -383,7 +383,8 @@ Your golden solution MUST be 100% correct - this is non-negotiable."""
         main_py: str, 
         test_py: str, 
         test_output: str,
-        attempt: int = 1
+        attempt: int = 1,
+        fix_history: list = None
     ) -> str:
         """
         Ask the LLM to fix an incorrect solution based on test failures.
@@ -394,20 +395,30 @@ Your golden solution MUST be 100% correct - this is non-negotiable."""
             test_py: The test cases
             test_output: The test execution output showing failures
             attempt: Which attempt this is (1-3)
+            fix_history: List of previous fix attempts and their results
             
         Returns:
             Fixed solution code
         """
+        # Build history context
+        history_context = ""
+        if fix_history and len(fix_history) > 0:
+            history_context = "\n\nPREVIOUS FIX ATTEMPTS (that didn't work):\n"
+            for prev in fix_history:
+                history_context += f"\nAttempt {prev['attempt']}: {prev['failed']}/{prev['passed']+prev['failed']} tests still failed\n"
+                history_context += f"Output: {prev['output'][:200]}...\n"  # First 200 chars
+            history_context += "\n⚠️ DO NOT repeat the same approach! Try something different!\n"
+        
         prompt = f"""Your previous solution FAILED the test cases. You need to fix it.
 
-ATTEMPT {attempt}/3
+ATTEMPT {attempt}/3{history_context}
 
 PROBLEM STATEMENT:
 ```
 {problem_txt}
 ```
 
-YOUR INCORRECT SOLUTION:
+YOUR CURRENT SOLUTION (that's failing):
 ```python
 {main_py}
 ```
@@ -425,6 +436,7 @@ TEST OUTPUT (SHOWING FAILURES):
 CRITICAL: Analyze why your solution failed and fix it!
 - Read the test output carefully to understand what went wrong
 - Identify the bug in your logic
+- If this is attempt 2 or 3, try a DIFFERENT approach than before
 - Fix the solution to pass ALL test cases
 - Do NOT change the function signature
 - Do NOT modify the test cases

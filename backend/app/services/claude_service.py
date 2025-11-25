@@ -116,17 +116,26 @@ class ClaudeService:
         main_py: str, 
         test_py: str, 
         test_output: str,
-        attempt: int = 1
+        attempt: int = 1,
+        fix_history: list = None
     ) -> str:
         """Ask Claude to fix an incorrect solution based on test failures."""
+        # Build history context
+        history_context = ""
+        if fix_history and len(fix_history) > 0:
+            history_context = "\n\nPREVIOUS FAILED ATTEMPTS:\n"
+            for prev in fix_history:
+                history_context += f"Attempt {prev['attempt']}: Still failed {prev['failed']} tests\n"
+            history_context += "⚠️ Try a DIFFERENT approach this time!\n"
+        
         prompt = f"""Your previous solution FAILED the test cases. Fix it now.
 
-ATTEMPT {attempt}/3
+ATTEMPT {attempt}/3{history_context}
 
 PROBLEM:
 {problem_txt}
 
-YOUR INCORRECT SOLUTION:
+YOUR CURRENT SOLUTION (failing):
 ```python
 {main_py}
 ```
@@ -139,7 +148,8 @@ TEST CASES:
 TEST FAILURES:
 {test_output}
 
-Analyze the failures and provide ONLY the corrected solution code. No explanations."""
+Analyze the failures and provide ONLY the corrected solution code. No explanations.
+If this is attempt 2 or 3, try a DIFFERENT approach than before."""
 
         response = self.client.messages.create(
             model=self.model,
