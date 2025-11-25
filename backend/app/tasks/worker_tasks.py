@@ -8,6 +8,7 @@ from app.tasks.celery_app import celery_app
 from app.services.problem_generator_factory import get_generator_instance
 from app.services.test_runner import test_runner
 from app.services.problem_service import problem_service
+from app.services.problem_validator import problem_validator
 from app.database import SessionLocal
 from app.models import Problem, TestResult, GenerationTask, ProblemStatus, TaskStatus
 from app.config import settings
@@ -70,8 +71,18 @@ def generate_and_validate_problem(self, subdomain: str, task_id: str, index: int
                                f"Generating {subdomain} problem")
             problem_name, problem_txt, main_py, test_py, metadata = generator.generate_code_generation_problem()
             
+            # Validate problem quality
+            update_task_progress(task_id, 40, "🔍 Validating problem quality...", 
+                               f"Checking requirements for: {problem_name}")
+            is_valid, validation_issues = problem_validator.validate_problem(problem_txt, main_py, test_py)
+            
+            if not is_valid:
+                # Problem failed validation - reject it
+                validation_report = problem_validator.format_validation_report(validation_issues)
+                raise ValueError(f"Problem failed quality validation:\n{validation_report}")
+            
             update_task_progress(task_id, 50, "📝 Writing problem files...", 
-                               f"Problem generated: {problem_name}")
+                               f"Problem validated: {problem_name}")
             # Create problem folder and files
             folder_path = problem_service.create_code_generation_problem(
                 problem_name, problem_txt, main_py, test_py, metadata

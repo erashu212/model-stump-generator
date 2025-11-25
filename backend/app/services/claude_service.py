@@ -183,17 +183,25 @@ TESTS:
 ENTRY_POINT: solve
 ```
 
-**IMPORTANT:**
+**CRITICAL REQUIREMENTS (AUTO-VALIDATED):**
 - Your REFERENCE SOLUTION must be 100% CORRECT and pass ALL test cases - VERIFY THIS!
 - Make it HARD through ALGORITHMIC COMPLEXITY, not through incorrect test cases
 - The difficulty is in SOLVING the problem, not in guessing what the test expects
-- Use creative problem formulations with INHERENT algorithmic complexity
-- Include tricky edge cases - but test cases must be CORRECT
-- Problem statement must be UNAMBIGUOUS (specify all edge cases)
-- Function signature must use full type annotations
-- Include 2-3 example test cases in problem statement
+- Problem statement must be COMPLETELY UNAMBIGUOUS:
+  * Specify exact input/output format
+  * Clarify ALL edge cases explicitly (empty, zero, negative, duplicate values)
+  * NO ambiguous phrases like "may", "could", "possibly"
+- Function signature MUST use: `def solve(*, param: Type) -> ReturnType:`
+  * Named parameters ONLY (with * before params)
+  * Full type annotations required
+  * NO positional args, NO *args, NO **kwargs
+- Include 2-3 example test cases WITH expected outputs IN problem statement
 - Test suite must have 10-15 DIVERSE test cases covering all scenarios
-- When Claude Sonnet 4.5 tries to solve it FROM SCRATCH (without seeing your solution), it should struggle due to algorithmic difficulty"""
+- Use INHERENT algorithmic complexity (sophisticated DP, graph algorithms, optimization)
+- AVOID layering unrelated constraints (e.g., sum + XOR + product together)
+- Focus on ONE sophisticated algorithmic challenge
+
+Your problem will be AUTO-VALIDATED. Failures will be REJECTED."""
 
     def _get_self_repair_prompt(self) -> str:
         """Get prompt for self-repair problems."""

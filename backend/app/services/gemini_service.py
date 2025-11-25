@@ -132,17 +132,33 @@ TECHNICAL REQUIREMENTS:
 12. All code must be inside the solve function (or classes defined above it)
 13. No side effects, no print statements, no if __name__ == main in solution
 
-QUALITY REQUIREMENTS (CRITICAL):
+QUALITY REQUIREMENTS (CRITICAL - WILL BE AUTO-VALIDATED):
 ✅ YOUR REFERENCE SOLUTION MUST PASS ALL TESTS - verify this before submitting
 ✅ Test cases must be CORRECT - the difficulty is in solving the problem, not in guessing wrong test expectations
-✅ Function signature MUST use Python type annotations (e.g., `def solve(*, nums: List[int], target: int) -> int:`)
-✅ Problem statement MUST be unambiguous - specify exact input/output format, constraints, and edge case behavior
-✅ Algorithmic complexity should be INHERENT to the problem, not from combining unrelated constraints
-✅ Include 2-3 example test cases WITH expected outputs in the problem statement (not just the full test suite)
-✅ Test suite MUST have 10-15 meaningfully DIFFERENT test cases covering all edge cases and scenarios
-✅ Avoid artificial difficulty - focus on genuine algorithmic challenges (graph algorithms, DP, optimization, etc.)
+✅ Function signature MUST use Python type annotations: `def solve(*, nums: List[int], target: int) -> int:`
+✅ Function MUST use NAMED PARAMETERS ONLY (with * before params) - NO positional args, NO *args, NO **kwargs
+✅ Problem statement MUST be COMPLETELY UNAMBIGUOUS:
+   - Specify exact input/output format
+   - Clarify ALL edge cases (empty inputs, zeros, negatives, duplicates, etc.)
+   - State explicitly what happens in boundary conditions
+   - NO ambiguous phrases like "may or may not", "could be", "possibly"
+✅ Include 2-3 example test cases WITH expected outputs IN THE PROBLEM STATEMENT:
+   ```python
+   # Example 1: Basic case
+   assert solve(param1=value1, param2=value2) == expected_result
+   
+   # Example 2: Edge case
+   assert solve(param1=value3, param2=value4) == expected_result2
+   ```
+✅ Test suite MUST have 10-15 MEANINGFULLY DIFFERENT test cases covering all scenarios
+✅ Algorithmic complexity should be INHERENT, not from layering unrelated constraints:
+   - GOOD: Complex graph traversal, sophisticated DP, optimization problem
+   - BAD: Combining sum + XOR + product constraints that don't naturally relate
+✅ Focus on ONE sophisticated algorithmic challenge, not multiple unrelated requirements
 
-IMPORTANT: The goal is to create a problem that is ALGORITHMICALLY HARD to solve, not to trick with wrong test cases. Your reference solution should be the gold standard that passes everything.
+VALIDATION: Your problem will be automatically validated. If it fails these checks, it will be REJECTED and you'll need to regenerate.
+
+IMPORTANT: The goal is to create a problem that is ALGORITHMICALLY HARD to solve, not to trick with wrong test cases or ambiguous requirements.
 
 Format your response EXACTLY as follows:
 
