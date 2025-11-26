@@ -131,6 +131,7 @@ async def list_problems(
             subdomain=problem.subdomain,
             status=problem.status,
             created_at=problem.created_at,
+            generator_name=problem.generator_name,
             claude_passed=claude_result.passed_tests if claude_result else None,
             claude_failed=claude_result.failed_tests if claude_result else None
         ))

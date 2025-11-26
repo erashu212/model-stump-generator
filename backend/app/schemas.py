@@ -53,6 +53,7 @@ class ProblemListResponse(BaseModel):
     subdomain: str
     status: ProblemStatus
     created_at: datetime
+    generator_name: Optional[str] = None
     claude_passed: Optional[int] = None
     claude_failed: Optional[int] = None
     
