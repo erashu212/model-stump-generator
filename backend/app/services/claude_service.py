@@ -61,7 +61,7 @@ class ClaudeService:
             test_py = parsed["tests"]
             metadata = {
                 "name": problem_name,
-                "difficulty": "hard",
+                "difficulty": "Hard",
                 "generator": "claude",
                 "model": self.model,
                 "entry_point": parsed["entry_point"]
@@ -102,7 +102,7 @@ class ClaudeService:
             test_py = parsed["tests"]
             metadata = {
                 "name": problem_name,
-                "difficulty": "hard",
+                "difficulty": "Hard",
                 "generator": "claude",
                 "model": self.model,
                 "entry_point": parsed["entry_point"]

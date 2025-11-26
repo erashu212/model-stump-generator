@@ -233,6 +233,9 @@ async def export_problem(
 ):
     """
     Export all problem files as a zip archive
+    
+    Filename format: {YYYYMMDD}-ashutosh-{problem_name}.zip
+    Example: 20251126-ashutosh-quantum-state-collapse.zip
     """
     problem = db.query(Problem).filter(Problem.id == problem_id).first()
     
@@ -243,22 +246,27 @@ async def export_problem(
     if not folder_path.exists():
         raise HTTPException(status_code=404, detail="Problem folder not found")
     
+    # Generate filename: {YYYYMMDD}-ashutosh-{problem_name}
+    date_str = problem.created_at.strftime("%Y%m%d")
+    export_name = f"{date_str}-ashutosh-{problem.name}"
+    
     # Create a temporary zip file
     temp_dir = tempfile.mkdtemp()
-    zip_path = Path(temp_dir) / f"{problem.name}.zip"
+    zip_path = Path(temp_dir) / f"{export_name}.zip"
     
     try:
+        # Create zip with folder structure: {export_name}/files...
         with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
             # Add all files from the problem folder
             for file_path in folder_path.rglob('*'):
                 if file_path.is_file():
-                    # Get relative path from problem folder
-                    arcname = file_path.relative_to(folder_path)
+                    # Get relative path from problem folder, put inside named folder
+                    arcname = Path(export_name) / file_path.relative_to(folder_path)
                     zipf.write(file_path, arcname)
         
         return FileResponse(
             path=str(zip_path),
-            filename=f"{problem.name}.zip",
+            filename=f"{export_name}.zip",
             media_type="application/zip",
             background=lambda: shutil.rmtree(temp_dir, ignore_errors=True)
         )
