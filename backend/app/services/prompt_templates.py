@@ -43,9 +43,23 @@ def get_code_generation_prompt(validation_feedback: str = "") -> str:
     ]
     selected_category, examples = random.choice(categories)
     
-    prompt += f"""Create a challenging algorithmic coding problem in the category: **{selected_category}**
+    prompt += f"""🎯 GOAL: Create a problem that will STUMP Claude Sonnet 4.5! 
 
-IMPORTANT: Generate a problem specifically about {selected_category}. Do NOT generate graph/shortest-path problems unless that's your assigned category!
+Category: **{selected_category}**
+
+⚠️ CRITICAL: This problem MUST be EXTREMELY DIFFICULT - competition-level (Codeforces Div.1, ICPC regionals, LeetCode Hard+). 
+Claude Sonnet 4.5 is solving ALL our current problems. We need problems that require:
+- Non-obvious algorithmic insights that aren't in standard textbooks
+- Multiple advanced techniques combined (e.g., DP + segment tree + math)
+- Tricky edge cases that require careful analysis
+- Counter-intuitive solutions that most programmers would miss
+
+DIFFICULTY TECHNIQUES TO USE:
+1. Combine 2-3 algorithms in non-obvious ways
+2. Add constraints that break naive solutions (TLE traps)
+3. Include edge cases that require special handling (off-by-one, overflow, empty cases)
+4. Require mathematical insights (modular arithmetic, number theory, combinatorics)
+5. Make the optimal solution non-obvious (greedy looks right but DP is needed)
 
 PROBLEM_NAME: your-unique-descriptive-name-here
 (Create a UNIQUE name reflecting the {selected_category} concept.
@@ -57,7 +71,9 @@ PROBLEM_STATEMENT:
 You are an expert Python programmer. You will be given a question (problem specification) and will generate a correct Python program that matches the specification and passes all tests.
 
 Question:
-[Describe the problem clearly - what needs to be computed/returned]
+[Describe a VERY HARD problem - competition level difficulty]
+[Include subtle constraints that break naive approaches]
+[The problem should require deep algorithmic insight]
 
 Format:
 
@@ -66,29 +82,33 @@ Format:
 
 Examples:
 
-    # Example 1: [description]
+    # Example 1: Basic case (but solution is NOT obvious)
     assert solve(param1=value1, param2=value2) == expected1
 
-    # Example 2: [edge case]
+    # Example 2: Edge case that breaks naive solutions
     assert solve(param1=value3, param2=value4) == expected2
 
-    # Example 3: [another case]
+    # Example 3: Tricky case requiring insight
     assert solve(param1=value5, param2=value6) == expected3
 
 Constraints:
-- 1 <= n <= 10^5
-- [other constraints]
+- Large constraints that require O(n log n) or better
+- 1 <= n <= 10^5 or 10^6
+- Values can be up to 10^9 (watch for overflow!)
+- Time limit: 2 seconds (naive O(n²) will TLE)
 
 Edge Cases:
-- Empty input returns X
-- Single element returns Y
-- [other edge cases]
+- Empty/single element cases
+- Maximum values (overflow traps)
+- All same elements
+- Adversarial inputs
 ~~~
 
 SOLUTION:
 ```python
 def solve(*, param1: Type1, param2: Type2) -> ReturnType:
-    # Complete working solution
+    # OPTIMAL solution - must handle all edge cases
+    # Include comments explaining the non-obvious insight
     pass
 ```
 
@@ -98,17 +118,36 @@ import unittest
 from src.main import solve
 
 class TestSolution(unittest.TestCase):
+    # Basic examples
     def test_example1(self):
         self.assertEqual(solve(param1=v1, param2=v2), expected)
     
-    def test_example2(self):
-        self.assertEqual(solve(param1=v3, param2=v4), expected)
+    # TRICKY EDGE CASES - these should break naive solutions!
+    def test_edge_empty(self):
+        # Empty input
+        pass
     
-    # Add 10-15 test methods total
+    def test_edge_single(self):
+        # Single element
+        pass
     
-    def test_stress_large_input(self):
-        # Test with n > 1000
-        self.assertEqual(solve(...), expected)
+    def test_edge_all_same(self):
+        # All elements identical
+        pass
+    
+    def test_edge_maximum_values(self):
+        # Values at 10^9 - overflow trap!
+        pass
+    
+    def test_adversarial_tle_trap(self):
+        # Input that makes naive O(n²) timeout
+        pass
+    
+    def test_counter_intuitive(self):
+        # Case where greedy fails but DP works
+        pass
+    
+    # Include 15-20 test cases total with diverse edge cases
 
 if __name__ == "__main__":
     unittest.main()
@@ -120,11 +159,11 @@ METADATA:
 ```
 
 REQUIREMENTS:
-1. PROBLEM_STATEMENT must include: Format section with function signature, Examples section with 2-3 assert statements, Constraints section
-2. Use ONLY named parameters with * (e.g., def solve(*, nums: List[int]) -> int:)
-3. Include 10-15 test cases with real assertions (no empty pass tests)
-4. Your solution MUST pass all tests - verify before submitting
-5. Make it algorithmically challenging for the {selected_category} category"""
+1. Problem MUST be EXTREMELY HARD - harder than typical LeetCode Hard
+2. Include test cases specifically designed to break naive/obvious solutions
+3. Solution should require non-obvious insight or algorithm combination
+4. Include 15-20 test cases with tricky edge cases
+5. Your solution MUST pass all tests - verify before submitting"""
     
     return prompt
 
