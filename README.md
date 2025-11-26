@@ -160,6 +160,21 @@ npm install
 npm run dev
 ```
 
+## Maintenance
+
+### Clean Database
+
+To reset the database and start fresh:
+
+```bash
+docker exec problem-generator-postgres psql -U postgres -d problem_generator -c "TRUNCATE TABLE test_results, problems, generation_tasks RESTART IDENTITY CASCADE;"
+```
+
+This will:
+- Clear all problems, test results, and generation tasks
+- Reset ID sequences to 1
+- Keep the database schema intact
+
 ## Configuration
 
 Key settings in `backend/app/config.py`:
