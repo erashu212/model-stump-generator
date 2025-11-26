@@ -2,11 +2,111 @@
 Problem quality validator service.
 
 Validates generated problems against LiveCodeBench requirements before acceptance.
+Uses AST parsing for robust code analysis instead of fragile regex patterns.
 """
 
+import ast
 import re
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Tuple, Optional
 from pathlib import Path
+
+
+class CodeAnalyzer(ast.NodeVisitor):
+    """AST-based code analyzer for extracting function information."""
+    
+    def __init__(self):
+        self.functions = []
+        self.has_solve_function = False
+        self.solve_signature = None
+        self.solve_has_keyword_only = False
+        self.solve_has_type_hints = False
+        self.solve_return_type = None
+        self.test_methods = []
+        self.has_side_effects = False
+        self.side_effect_details = []
+    
+    def visit_FunctionDef(self, node: ast.FunctionDef):
+        """Visit function definitions."""
+        func_info = {
+            'name': node.name,
+            'args': [],
+            'has_type_hints': False,
+            'has_keyword_only': False,
+            'return_annotation': None,
+            'body_has_pass_only': False,
+            'lineno': node.lineno
+        }
+        
+        # Check for keyword-only args (after *)
+        if node.args.kwonlyargs:
+            func_info['has_keyword_only'] = True
+            for arg in node.args.kwonlyargs:
+                func_info['args'].append({
+                    'name': arg.arg,
+                    'has_annotation': arg.annotation is not None
+                })
+                if arg.annotation:
+                    func_info['has_type_hints'] = True
+        
+        # Check regular args
+        for arg in node.args.args:
+            func_info['args'].append({
+                'name': arg.arg,
+                'has_annotation': arg.annotation is not None
+            })
+            if arg.annotation:
+                func_info['has_type_hints'] = True
+        
+        # Check return annotation
+        if node.returns:
+            func_info['return_annotation'] = ast.unparse(node.returns) if hasattr(ast, 'unparse') else str(node.returns)
+            func_info['has_type_hints'] = True
+        
+        # Check if body is just 'pass'
+        if len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
+            func_info['body_has_pass_only'] = True
+        
+        # Special handling for 'solve' function
+        if node.name == 'solve':
+            self.has_solve_function = True
+            self.solve_signature = func_info
+            self.solve_has_keyword_only = func_info['has_keyword_only']
+            self.solve_has_type_hints = func_info['has_type_hints']
+            self.solve_return_type = func_info['return_annotation']
+        
+        # Check for test methods
+        if node.name.startswith('test_'):
+            self.test_methods.append(func_info)
+        
+        self.functions.append(func_info)
+        self.generic_visit(node)
+    
+    def visit_Call(self, node: ast.Call):
+        """Check for side effects like sys.setrecursionlimit at module level."""
+        if isinstance(node.func, ast.Attribute):
+            if node.func.attr == 'setrecursionlimit':
+                self.has_side_effects = True
+                self.side_effect_details.append('sys.setrecursionlimit() at module level')
+        self.generic_visit(node)
+    
+    def visit_Expr(self, node: ast.Expr):
+        """Check for print statements at module level."""
+        if isinstance(node.value, ast.Call):
+            if isinstance(node.value.func, ast.Name) and node.value.func.id == 'print':
+                self.has_side_effects = True
+                self.side_effect_details.append('print() at module level')
+        self.generic_visit(node)
+
+
+def analyze_code(code: str) -> Optional[CodeAnalyzer]:
+    """Parse and analyze Python code using AST."""
+    try:
+        tree = ast.parse(code)
+        analyzer = CodeAnalyzer()
+        analyzer.visit(tree)
+        return analyzer
+    except SyntaxError:
+        return None
 
 
 class ProblemValidator:
@@ -19,6 +119,8 @@ class ProblemValidator:
         """
         Validate a problem against all quality requirements.
         
+        Uses AST parsing for robust code analysis.
+        
         Args:
             problem_txt: Problem statement
             main_py: Solution code
@@ -29,43 +131,38 @@ class ProblemValidator:
         """
         issues = []
         
-        # 1. Check for type annotations in function signature
-        issues.extend(self._check_type_annotations(problem_txt, main_py))
+        # Parse code using AST for robust analysis
+        solution_ast = analyze_code(main_py)
+        test_ast = analyze_code(test_py)
         
-        # 2. Check for example test cases in problem statement
+        # 1. Check solution code using AST
+        issues.extend(self._check_solution_ast(solution_ast, main_py))
+        
+        # 2. Check test code using AST
+        issues.extend(self._check_test_ast(test_ast, test_py))
+        
+        # 3. Check for example test cases in problem statement
         issues.extend(self._check_example_test_cases(problem_txt))
         
-        # 3. Check for ambiguity issues
+        # 4. Check for ambiguity issues
         issues.extend(self._check_ambiguity(problem_txt))
         
-        # 4. Check for artificial complexity
+        # 5. Check for artificial complexity
         issues.extend(self._check_artificial_complexity(problem_txt))
         
-        # 5. Check test case count
-        issues.extend(self._check_test_count(test_py))
-        
-        # 6. Check for named parameters
-        issues.extend(self._check_named_parameters(main_py))
-        
-        # 7. Check for empty/placeholder test cases
-        issues.extend(self._check_empty_tests(test_py))
-        
-        # 8. Check for module-level side effects (sys.setrecursionlimit, etc.)
-        issues.extend(self._check_side_effects(main_py))
-        
-        # 9. Check for function signature in problem statement
+        # 6. Check for function signature in problem statement
         issues.extend(self._check_function_signature_in_problem(problem_txt))
         
-        # 10. Check for stress tests
+        # 7. Check for stress tests
         issues.extend(self._check_stress_tests(test_py))
         
-        # 11. Check for Format section
+        # 8. Check for Format section
         issues.extend(self._check_format_section(problem_txt))
         
-        # 12. Check for input/output examples
+        # 9. Check for input/output examples
         issues.extend(self._check_io_examples(problem_txt))
         
-        # 13. Check for proper constraints section
+        # 10. Check for proper constraints section
         issues.extend(self._check_constraints_section(problem_txt))
         
         # Determine if valid (no critical issues)
@@ -74,27 +171,106 @@ class ProblemValidator:
         
         return is_valid, issues
     
-    def _check_type_annotations(self, problem_txt: str, main_py: str) -> List[Dict[str, Any]]:
-        """Check if function has proper type annotations."""
+    def _check_solution_ast(self, analyzer: Optional[CodeAnalyzer], main_py: str) -> List[Dict[str, Any]]:
+        """Check solution code using AST analysis."""
         issues = []
         
-        # Check for type hints in solution
-        if not re.search(r'def\s+solve\s*\([^)]*:\s*\w+', main_py):
+        if analyzer is None:
             issues.append({
                 'severity': 'critical',
-                'category': 'FUNCTION_SIGNATURE_CLARITY',
-                'message': 'Function signature missing type annotations. Must use: def solve(*, param: Type) -> ReturnType:'
+                'category': 'SYNTAX_ERROR',
+                'message': 'Solution code has syntax errors and cannot be parsed'
             })
+            return issues
         
-        # Check for named parameters (*)
-        if not re.search(r'def\s+solve\s*\(\s*\*\s*,', main_py):
+        # Check for solve function
+        if not analyzer.has_solve_function:
+            issues.append({
+                'severity': 'critical',
+                'category': 'MISSING_SOLVE_FUNCTION',
+                'message': 'Solution must define a function named "solve"'
+            })
+            return issues
+        
+        # Check for keyword-only parameters (*)
+        if not analyzer.solve_has_keyword_only:
             issues.append({
                 'severity': 'critical',
                 'category': 'NAMED_PARAMETERS',
-                'message': 'Function must use named parameters only: def solve(*, ...)'
+                'message': 'Function must use keyword-only parameters: def solve(*, param: Type)'
+            })
+        
+        # Check for type hints
+        if not analyzer.solve_has_type_hints:
+            issues.append({
+                'severity': 'critical',
+                'category': 'TYPE_HINTS_MISSING',
+                'message': 'Function must have type annotations for parameters and return type'
+            })
+        
+        # Check for side effects
+        if analyzer.has_side_effects:
+            for detail in analyzer.side_effect_details:
+                issues.append({
+                    'severity': 'critical',
+                    'category': 'MODULE_SIDE_EFFECTS',
+                    'message': f'Found side effect: {detail}. Move inside function or remove.'
+                })
+        
+        return issues
+    
+    def _check_test_ast(self, analyzer: Optional[CodeAnalyzer], test_py: str) -> List[Dict[str, Any]]:
+        """Check test code using AST analysis."""
+        issues = []
+        
+        if analyzer is None:
+            issues.append({
+                'severity': 'critical',
+                'category': 'SYNTAX_ERROR',
+                'message': 'Test code has syntax errors and cannot be parsed'
+            })
+            return issues
+        
+        # Check test count
+        test_count = len(analyzer.test_methods)
+        if test_count < 10:
+            issues.append({
+                'severity': 'critical',
+                'category': 'TEST_COVERAGE',
+                'message': f'Only {test_count} test cases found. Must have 10-15 diverse test cases.'
+            })
+        elif test_count > 15:
+            issues.append({
+                'severity': 'warning',
+                'category': 'TEST_COVERAGE',
+                'message': f'{test_count} test cases found. Recommended: 10-15 test cases.'
+            })
+        
+        # Check for empty tests (body is just 'pass')
+        empty_tests = [t['name'] for t in analyzer.test_methods if t['body_has_pass_only']]
+        if empty_tests:
+            issues.append({
+                'severity': 'critical',
+                'category': 'EMPTY_TESTS',
+                'message': f'Found {len(empty_tests)} empty test case(s) with only "pass": {", ".join(empty_tests[:3])}...'
+            })
+        
+        # Check test diversity
+        unique_prefixes = set()
+        for test in analyzer.test_methods:
+            prefix = '_'.join(test['name'].split('_')[:3])
+            unique_prefixes.add(prefix)
+        
+        if len(unique_prefixes) < 5 and test_count >= 10:
+            issues.append({
+                'severity': 'warning',
+                'category': 'TEST_DIVERSITY',
+                'message': f'Tests may not be diverse enough. Found {len(unique_prefixes)} unique test categories.'
             })
         
         return issues
+    
+    # NOTE: _check_type_annotations replaced by AST-based _check_solution_ast
     
     def _check_example_test_cases(self, problem_txt: str) -> List[Dict[str, Any]]:
         """Check if problem statement includes example test cases."""
@@ -190,69 +366,7 @@ class ProblemValidator:
         
         return issues
     
-    def _check_test_count(self, test_py: str) -> List[Dict[str, Any]]:
-        """Check if there are 10-15 diverse test cases."""
-        issues = []
-        
-        # Count test methods
-        test_methods = re.findall(r'def\s+(test_\w+)\s*\(', test_py)
-        test_count = len(test_methods)
-        
-        if test_count < 10:
-            issues.append({
-                'severity': 'critical',
-                'category': 'TEST_COVERAGE',
-                'message': f'Only {test_count} test cases found. Must have 10-15 diverse test cases.'
-            })
-        elif test_count > 15:
-            issues.append({
-                'severity': 'warning',
-                'category': 'TEST_COVERAGE',
-                'message': f'{test_count} test cases found. Recommended: 10-15 test cases.'
-            })
-        
-        # Check for test diversity (different test names suggest different scenarios)
-        unique_prefixes = set()
-        for test_name in test_methods:
-            # Extract prefix (e.g., "test_edge" from "test_edge_case_1")
-            prefix = '_'.join(test_name.split('_')[:3])
-            unique_prefixes.add(prefix)
-        
-        if len(unique_prefixes) < 5:
-            issues.append({
-                'severity': 'warning',
-                'category': 'TEST_DIVERSITY',
-                'message': f'Tests may not be diverse enough. Found {len(unique_prefixes)} unique test categories.'
-            })
-        
-        return issues
-    
-    def _check_named_parameters(self, main_py: str) -> List[Dict[str, Any]]:
-        """Check if function uses named parameters only."""
-        issues = []
-        
-        # Extract function signature
-        func_match = re.search(r'def\s+solve\s*\(([^)]+)\)', main_py)
-        if func_match:
-            params = func_match.group(1)
-            
-            # Check for * at the beginning
-            if not params.strip().startswith('*'):
-                issues.append({
-                    'severity': 'critical',
-                    'category': 'NAMED_PARAMETERS',
-                    'message': 'Function must use named parameters only: def solve(*, param1: Type, ...)'
-                })
-            
-            # Check for *args or **kwargs
-            if '*args' in params or '**kwargs' in params:
-                issues.append({
-                    'severity': 'critical',
-                    'category': 'NAMED_PARAMETERS',
-                    'message': 'Function must not use *args or **kwargs. Use explicit named parameters only.'
-                })
-        
-        return issues
+    # NOTE: _check_test_count and _check_named_parameters replaced by AST-based methods
     
     def format_validation_report(self, issues: List[Dict[str, Any]]) -> str:
         """Format validation issues into a readable report."""
@@ -278,70 +392,19 @@ class ProblemValidator:
         
         return "\n".join(report)
     
-    def _check_empty_tests(self, test_py: str) -> List[Dict[str, Any]]:
-        """Check for empty or placeholder test cases."""
-        issues = []
-        
-        # Find all test methods
-        test_methods = re.findall(r'def (test_\w+)\(self\):(.*?)(?=def\s|\Z)', test_py, re.DOTALL)
-        
-        empty_tests = []
-        for test_name, test_body in test_methods:
-            # Check if test body only contains pass, comments, or whitespace
-            # Remove comments and whitespace
-            body_cleaned = re.sub(r'#.*', '', test_body)  # Remove comments
-            body_cleaned = re.sub(r'\s+', '', body_cleaned)  # Remove whitespace
-            
-            # If only 'pass' remains, it's an empty test
-            if body_cleaned == 'pass' or body_cleaned == '':
-                empty_tests.append(test_name)
-        
-        if empty_tests:
-            issues.append({
-                "category": "Empty Test Cases",
-                "severity": "critical",
-                "message": f"Found {len(empty_tests)} empty test case(s) with only 'pass': {', '.join(empty_tests)}. All test cases must have actual assertions.",
-                "requirement": "Test cases must contain actual assertions, not just 'pass' statements"
-            })
-        
-        return issues
-    
-    def _check_side_effects(self, main_py: str) -> List[Dict[str, Any]]:
-        """Check for module-level side effects that shouldn't be in solutions."""
-        issues = []
-        
-        # Check for sys.setrecursionlimit at module level
-        if re.search(r'^sys\.setrecursionlimit', main_py, re.MULTILINE):
-            issues.append({
-                "category": "Module-Level Side Effects",
-                "severity": "critical",
-                "message": "Found sys.setrecursionlimit() at module level. This causes side effects and should not be in the solution. If needed, it should be inside the function.",
-                "requirement": "Solutions must not have module-level side effects"
-            })
-        
-        # Check for other common side effects
-        side_effect_patterns = [
-            (r'^print\(', "print() statements at module level"),
-            (r'^import\s+sys\s*\n\s*sys\.setrecursionlimit', "sys.setrecursionlimit at module level"),
-        ]
-        
-        for pattern, desc in side_effect_patterns:
-            if re.search(pattern, main_py, re.MULTILINE):
-                issues.append({
-                    "category": "Module-Level Side Effects",
-                    "severity": "warning",
-                    "message": f"Found {desc}. Solutions should be self-contained without side effects.",
-                    "requirement": "Solutions must not have module-level side effects"
-                })
-        
-        return issues
+    # NOTE: _check_empty_tests and _check_side_effects replaced by AST-based methods
     
     def _check_function_signature_in_problem(self, problem_txt: str) -> List[Dict[str, Any]]:
         """Check if problem statement includes the function signature."""
         issues = []
         
-        # Look for function signature pattern: def function_name(...):
-        has_signature = bool(re.search(r'def\s+\w+\s*\([^)]*\)\s*:', problem_txt))
+        # Look for function signature pattern: def function_name(...): or def function_name(...) -> Type:
+        # The pattern needs to handle:
+        # 1. Simple: def solve(x):
+        # 2. With return type: def solve(x) -> int:
+        # 3. With complex types: def solve(*, nums: List[int]) -> int:
+        # 4. Nested types: def solve(*, data: list[tuple[int, int]]) -> str:
+        has_signature = bool(re.search(r'def\s+\w+\s*\([^)]*\)\s*(?:->.*?)?:', problem_txt))
         
         if not has_signature:
             issues.append({
@@ -353,11 +416,11 @@ class ProblemValidator:
         
         # Check if signature has type hints
         if has_signature:
-            signature_match = re.search(r'def\s+\w+\s*\(([^)]*)\)\s*(?:->)?', problem_txt)
+            signature_match = re.search(r'def\s+\w+\s*\(([^)]*)\)\s*(?:->.*?)?:', problem_txt)
             if signature_match:
                 params = signature_match.group(1)
-                # Check if parameters have type annotations
-                if params and ':' not in params:
+                # Check if parameters have type annotations (skip if only * for keyword-only)
+                if params and params.strip() != '*' and ':' not in params:
                     issues.append({
                         "category": "Type Hints Missing in Signature",
                         "severity": "warning",
