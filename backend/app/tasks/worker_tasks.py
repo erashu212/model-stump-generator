@@ -219,13 +219,32 @@ def generate_and_validate_problem(
         logger.info(f"📊 Golden solution results: {passed}/{total} passed, {failed} failed")
         print(f"📊 Golden solution results: {passed}/{total} passed, {failed} failed", flush=True)
         
-        # Golden solution MUST pass all tests - try to fix up to 5 times
-        max_fix_attempts = 5
+        # Golden solution MUST pass all tests - ADAPTIVE retries
+        # Base: 5 attempts, but add extra if we're close to success
+        base_fix_attempts = 5
+        max_fix_attempts = base_fix_attempts
         fix_attempt = 0
         fix_history = []  # Track what we've tried
+        previous_failed = failed  # Track improvement
         
         while failed > 0 and fix_attempt < max_fix_attempts:
             fix_attempt += 1
+            
+            # ADAPTIVE: If only 1-2 tests failing and we're at max attempts, give bonus retries
+            if fix_attempt == max_fix_attempts and failed <= 2:
+                bonus_retries = 3 if failed == 1 else 2  # 1 failing = 3 bonus, 2 failing = 2 bonus
+                max_fix_attempts += bonus_retries
+                logger.info(f"🎯 Almost there! Only {failed} test(s) failing - adding {bonus_retries} bonus retries")
+                print(f"🎯 Almost there! Only {failed} test(s) failing - adding {bonus_retries} bonus retries", flush=True)
+            
+            # ADAPTIVE: If we're making progress (fewer failures), add a retry
+            if fix_attempt > 1 and failed < previous_failed and fix_attempt == max_fix_attempts:
+                max_fix_attempts += 1
+                logger.info(f"📈 Making progress ({previous_failed} → {failed} failures) - adding 1 retry")
+                print(f"📈 Making progress ({previous_failed} → {failed} failures) - adding 1 retry", flush=True)
+            
+            previous_failed = failed
+            
             logger.warning(f"❌ Golden solution FAILED {failed}/{total} tests (Attempt {fix_attempt}/{max_fix_attempts})")
             print(f"❌ Golden solution FAILED {failed}/{total} tests (Attempt {fix_attempt}/{max_fix_attempts})", flush=True)
             
