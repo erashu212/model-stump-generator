@@ -24,7 +24,10 @@ def get_code_generation_prompt(validation_feedback: str = "") -> str:
     
     prompt += """Create a challenging algorithmic coding problem. Follow this EXACT format:
 
-PROBLEM_NAME: kebab-case-name
+PROBLEM_NAME: your-unique-descriptive-name-here
+(IMPORTANT: Create a UNIQUE, DESCRIPTIVE name that reflects the problem's core algorithm/concept. 
+Examples of GOOD names: max-subarray-with-k-distinct, shortest-path-with-teleports, optimal-binary-tree-merge
+Do NOT use generic names like "problem", "solution", "test", or copy example names!)
 
 PROBLEM_STATEMENT:
 ~~~
@@ -123,7 +126,10 @@ def get_self_repair_prompt(validation_feedback: str = "") -> str:
     
     prompt += """Create a self-repair coding problem with buggy code. Follow this EXACT format:
 
-PROBLEM_NAME: kebab-case-name
+PROBLEM_NAME: your-unique-descriptive-name-here
+(IMPORTANT: Create a UNIQUE, DESCRIPTIVE name that reflects the problem's core algorithm/concept.
+Examples of GOOD names: fix-cycle-detection-dfs, repair-lru-cache-eviction, debug-dijkstra-negative-weights
+Do NOT use generic names like "problem", "solution", "test", or copy example names!)
 
 PROBLEM_STATEMENT:
 ~~~

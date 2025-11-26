@@ -21,16 +21,31 @@ class ProblemService:
         self.base_path = Path(settings.problems_base_path)
         self.base_path.mkdir(parents=True, exist_ok=True)
     
-    def create_problem_folder(self, problem_name: str) -> str:
+    def create_problem_folder(self, problem_name: str) -> tuple[str, str]:
         """
         Create a problem folder with the naming convention:
         YYYY-MM-DD-username-problem-name
         
-        Returns the folder path
+        If folder already exists, adds a numeric suffix (-2, -3, etc.)
+        
+        Returns tuple of (folder_path, actual_problem_name)
         """
         date_str = datetime.now().strftime("%Y-%m-%d")
-        folder_name = f"{date_str}-{settings.username}-{problem_name}"
-        folder_path = self.base_path / folder_name
+        actual_problem_name = problem_name
+        base_folder_name = f"{date_str}-{settings.username}-{problem_name}"
+        folder_path = self.base_path / base_folder_name
+        
+        # If folder exists, add numeric suffix to ensure uniqueness
+        if folder_path.exists():
+            suffix = 2
+            while True:
+                actual_problem_name = f"{problem_name}-{suffix}"
+                folder_name = f"{date_str}-{settings.username}-{actual_problem_name}"
+                folder_path = self.base_path / folder_name
+                if not folder_path.exists():
+                    break
+                suffix += 1
+        
         folder_path.mkdir(parents=True, exist_ok=True)
         
         # Create src subdirectory
@@ -40,7 +55,7 @@ class ProblemService:
         # DO NOT create __init__.py files per LiveCodeBench guidelines
         # This ensures proper imports and prevents server reload loops
         
-        return str(folder_path)
+        return str(folder_path), actual_problem_name
     
     def write_problem_file(self, folder_path: str, filename: str, content: str):
         """Write a file to the problem folder"""
@@ -111,19 +126,22 @@ class ProblemService:
         main_py: str,
         test_py: str,
         metadata: Dict[str, Any]
-    ) -> str:
+    ) -> tuple[str, str]:
         """
         Create a code-generation problem with all required files
-        Returns the folder path
+        Returns tuple of (folder_path, actual_problem_name)
         """
-        folder_path = self.create_problem_folder(problem_name)
+        folder_path, actual_name = self.create_problem_folder(problem_name)
+        
+        # Update metadata with actual name (in case suffix was added)
+        metadata["name"] = actual_name
         
         self.write_problem_file(folder_path, "problem.txt", problem_txt)
         self.write_problem_file(folder_path, "src/main.py", main_py)
         self.write_problem_file(folder_path, "test.py", test_py)
         self.write_metadata(folder_path, metadata)
         
-        return folder_path
+        return folder_path, actual_name
     
     def create_self_repair_problem(
         self,
@@ -134,12 +152,15 @@ class ProblemService:
         main_py: str,
         test_py: str,
         metadata: Dict[str, Any]
-    ) -> str:
+    ) -> tuple[str, str]:
         """
         Create a self-repair problem with all required files
-        Returns the folder path
+        Returns tuple of (folder_path, actual_problem_name)
         """
-        folder_path = self.create_problem_folder(problem_name)
+        folder_path, actual_name = self.create_problem_folder(problem_name)
+        
+        # Update metadata with actual name (in case suffix was added)
+        metadata["name"] = actual_name
         
         self.write_problem_file(folder_path, "problem.txt", problem_txt)
         self.write_problem_file(folder_path, "buggy.py", buggy_py)
@@ -148,7 +169,7 @@ class ProblemService:
         self.write_problem_file(folder_path, "test.py", test_py)
         self.write_metadata(folder_path, metadata)
         
-        return folder_path
+        return folder_path, actual_name
     
     def save_competitive_problem(
         self,
@@ -176,7 +197,7 @@ class ProblemService:
 
             # Create problem folder
             if status == ProblemStatus.ACCEPTED:
-                folder_path = self._save_problem_files(winner, problem_name)
+                folder_path, problem_name = self._save_problem_files(winner, problem_name)
             else:
                 folder_path = None  # Don't save rejected problems to filesystem
 
@@ -243,7 +264,7 @@ class ProblemService:
 
     def _save_problem_files(
         self, problem: Dict[str, Any], problem_name: str
-    ) -> str:
+    ) -> tuple[str, str]:
         """
         Save problem files to filesystem.
 
@@ -252,7 +273,7 @@ class ProblemService:
             problem_name: Problem name
 
         Returns:
-            Folder path
+            Tuple of (folder_path, actual_problem_name)
         """
         problem_type = problem.get("problem_type", "code-generation")
 
@@ -264,7 +285,7 @@ class ProblemService:
                 "dependencies": {},
             }
 
-            folder_path = self.create_code_generation_problem(
+            folder_path, actual_name = self.create_code_generation_problem(
                 problem_name=problem_name,
                 problem_txt=problem.get("problem_statement", ""),
                 main_py=problem.get("solution", ""),
@@ -280,7 +301,7 @@ class ProblemService:
                 "dependencies": {},
             }
 
-            folder_path = self.create_self_repair_problem(
+            folder_path, actual_name = self.create_self_repair_problem(
                 problem_name=problem_name,
                 problem_txt=problem.get("problem_statement", ""),
                 buggy_py=problem.get("buggy_code", ""),
@@ -290,7 +311,7 @@ class ProblemService:
                 metadata=metadata,
             )
 
-        return folder_path
+        return folder_path, actual_name
 
 
 # Singleton instance

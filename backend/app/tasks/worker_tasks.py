@@ -163,8 +163,8 @@ def generate_and_validate_problem(
                 
                 update_task_progress(task_id, 50, "📝 Writing problem files...", 
                                   f"Problem validated: {problem_name}")
-                # Create problem folder and files
-                folder_path = problem_service.create_code_generation_problem(
+                # Create problem folder and files (returns actual name which may have suffix if duplicate)
+                folder_path, problem_name = problem_service.create_code_generation_problem(
                     problem_name, problem_txt, main_py, test_py, metadata
                 )
             else:  # self-repair
@@ -174,8 +174,8 @@ def generate_and_validate_problem(
                 
                 update_task_progress(task_id, 50, "📝 Writing problem files...", 
                                    f"Problem generated: {problem_name}")
-                # Create problem folder and files
-                folder_path = problem_service.create_self_repair_problem(
+                # Create problem folder and files (returns actual name which may have suffix if duplicate)
+                folder_path, problem_name = problem_service.create_self_repair_problem(
                     problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata
                 )
         
