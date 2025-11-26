@@ -219,29 +219,28 @@ def generate_and_validate_problem(
         logger.info(f"📊 Golden solution results: {passed}/{total} passed, {failed} failed")
         print(f"📊 Golden solution results: {passed}/{total} passed, {failed} failed", flush=True)
         
-        # Golden solution MUST pass all tests - ADAPTIVE retries
-        # Base: 5 attempts, but add extra if we're close to success
+        # Golden solution MUST pass all tests - ADAPTIVE retries with HARD CAP
+        # Base: 5 attempts, bonus if close to success, but NEVER exceed 10 total
         base_fix_attempts = 5
         max_fix_attempts = base_fix_attempts
+        ABSOLUTE_MAX_ATTEMPTS = 10  # Hard cap to prevent timeout (600s limit)
         fix_attempt = 0
         fix_history = []  # Track what we've tried
         previous_failed = failed  # Track improvement
+        bonus_given = False  # Only give bonus once
         
         while failed > 0 and fix_attempt < max_fix_attempts:
             fix_attempt += 1
             
-            # ADAPTIVE: If only 1-2 tests failing and we're at max attempts, give bonus retries
-            if fix_attempt == max_fix_attempts and failed <= 2:
+            # ADAPTIVE: If only 1-2 tests failing and we're at max attempts, give ONE bonus (capped)
+            if fix_attempt == max_fix_attempts and failed <= 2 and not bonus_given:
                 bonus_retries = 3 if failed == 1 else 2  # 1 failing = 3 bonus, 2 failing = 2 bonus
-                max_fix_attempts += bonus_retries
-                logger.info(f"🎯 Almost there! Only {failed} test(s) failing - adding {bonus_retries} bonus retries")
-                print(f"🎯 Almost there! Only {failed} test(s) failing - adding {bonus_retries} bonus retries", flush=True)
-            
-            # ADAPTIVE: If we're making progress (fewer failures), add a retry
-            if fix_attempt > 1 and failed < previous_failed and fix_attempt == max_fix_attempts:
-                max_fix_attempts += 1
-                logger.info(f"📈 Making progress ({previous_failed} → {failed} failures) - adding 1 retry")
-                print(f"📈 Making progress ({previous_failed} → {failed} failures) - adding 1 retry", flush=True)
+                new_max = min(max_fix_attempts + bonus_retries, ABSOLUTE_MAX_ATTEMPTS)
+                if new_max > max_fix_attempts:
+                    bonus_given = True
+                    logger.info(f"🎯 Almost there! Only {failed} test(s) failing - adding {new_max - max_fix_attempts} bonus retries (capped at {ABSOLUTE_MAX_ATTEMPTS})")
+                    print(f"🎯 Almost there! Only {failed} test(s) failing - adding {new_max - max_fix_attempts} bonus retries (capped at {ABSOLUTE_MAX_ATTEMPTS})", flush=True)
+                    max_fix_attempts = new_max
             
             previous_failed = failed
             
