@@ -116,7 +116,7 @@ if __name__ == "__main__":
 
 METADATA:
 ```json
-{"name": "problem-name", "entry_point": "solve", "subdomain": "code-generation", "dependencies": {}}
+{{"name": "problem-name", "entry_point": "solve", "subdomain": "code-generation", "dependencies": {{}}}}
 ```
 
 REQUIREMENTS:
@@ -124,7 +124,7 @@ REQUIREMENTS:
 2. Use ONLY named parameters with * (e.g., def solve(*, nums: List[int]) -> int:)
 3. Include 10-15 test cases with real assertions (no empty pass tests)
 4. Your solution MUST pass all tests - verify before submitting
-5. Make it algorithmically challenging (DP, graphs, etc.)"""
+5. Make it algorithmically challenging for the {selected_category} category"""
     
     return prompt
 
@@ -229,7 +229,7 @@ if __name__ == "__main__":
 
 METADATA:
 ```json
-{"name": "problem-name", "entry_point": "solve", "subdomain": "self-repair", "dependencies": {}}
+{{"name": "problem-name", "entry_point": "solve", "subdomain": "self-repair", "dependencies": {{}}}}
 ```
 
 REQUIREMENTS:
