@@ -123,36 +123,8 @@ class ClaudeService:
         fix_history: list = None
     ) -> str:
         """Ask Claude to fix an incorrect solution based on test failures."""
-        # Build history context
-        history_context = ""
-        if fix_history and len(fix_history) > 0:
-            history_context = "\n\nPREVIOUS FAILED ATTEMPTS:\n"
-            for prev in fix_history:
-                history_context += f"Attempt {prev['attempt']}: Still failed {prev['failed']} tests\n"
-            history_context += "⚠️ Try a DIFFERENT approach this time!\n"
-        
-        prompt = f"""Your previous solution FAILED the test cases. Fix it now.
-
-ATTEMPT {attempt}/3{history_context}
-
-PROBLEM:
-{problem_txt}
-
-YOUR CURRENT SOLUTION (failing):
-```python
-{main_py}
-```
-
-TEST CASES:
-```python
-{test_py}
-```
-
-TEST FAILURES:
-{test_output}
-
-Analyze the failures and provide ONLY the corrected solution code. No explanations.
-If this is attempt 2 or 3, try a DIFFERENT approach than before."""
+        from app.services.prompt_templates import get_fix_solution_prompt
+        prompt = get_fix_solution_prompt(problem_txt, main_py, test_py, test_output, attempt, fix_history)
 
         response = self.client.messages.create(
             model=self.model,
@@ -255,177 +227,13 @@ MAKE THEM SIGNIFICANTLY HARDER:
     
     def _get_code_generation_prompt(self, validation_feedback: str = "") -> str:
         """Get prompt for code generation problems."""
-        feedback = self._get_generation_feedback()
-        
-        return feedback + validation_feedback + """Generate a challenging code generation problem following the LiveCodeBench format.
-
-**STRICT FORMAT REQUIREMENTS:**
-
-1. **Problem Statement** (problem.txt):
-   - Natural language description that is COMPLETELY UNAMBIGUOUS
-   - Must include "Format:" section with function signature: `def solve(*, param: Type) -> ReturnType:`
-   - Use "solve" as the entry point function name
-   - Use NAMED PARAMETERS ONLY (with * before parameters)
-   - Must include "Examples:" section with 2-3 example inputs/outputs WITH EXPECTED RESULTS
-   - Must include "Constraints:" section specifying input ranges (e.g., "1 <= n <= 10^5")
-   - Clarify ambiguous cases (e.g., empty inputs, ties, multiple valid answers)
-
-2. **Reference Solution** (src/main.py):
-   - Implement the `solve` function with NAMED parameters (*, param: Type) and full type hints
-   - Must pass all test cases
-   - Should be efficient and correct
-   - Include necessary imports inside the function or at module level
-   - NO sys.setrecursionlimit() at module level (put inside function if needed)
-   - NO module-level side effects or print statements
-
-3. **Test Cases** (test.py):
-   - Create 10-15 MEANINGFULLY DIFFERENT test cases
-   - Use unittest framework
-   - Import: `from src.main import solve`
-   - Cover ALL scenarios: edge cases, normal cases, boundary conditions
-   - Include at least ONE stress test with large inputs (n > 1000)
-   - Test method names: `test_descriptive_name`
-   - Ensure diverse coverage - don't focus on just one scenario
-   - Test all parameter variations and edge cases thoroughly
-
-**OUTPUT FORMAT:**
-```
-PROBLEM_NAME: short-kebab-case-name
-
-PROBLEM_STATEMENT:
-[Your problem description with function signature]
-
-SOLUTION:
-```python
-[Your reference solution]
-```
-
-TESTS:
-```python
-[Your test cases]
-```
-
-ENTRY_POINT: solve
-```
-
-**CRITICAL REQUIREMENTS (AUTO-VALIDATED):**
-
-🚨 MOST IMPORTANT: VERIFY YOUR SOLUTION IS 100% CORRECT! 🚨
-Before submitting, mentally trace through your solution with EVERY test case.
-Ensure your solution logic is correct and will pass ALL test cases you create.
-If your solution fails even ONE test case, the entire problem will be REJECTED.
-Double-check edge cases, boundary conditions, and your algorithm logic.
-Your golden solution MUST be perfect - this is non-negotiable.
-
-- Make it HARD through ALGORITHMIC COMPLEXITY, not through incorrect test cases
-- The difficulty is in SOLVING the problem, not in guessing what the test expects
-- Problem statement must be COMPLETELY UNAMBIGUOUS:
-  * Specify exact input/output format
-  * Clarify ALL edge cases explicitly (empty, zero, negative, duplicate values)
-  * NO ambiguous phrases like "may", "could", "possibly"
-- Function signature MUST use: `def solve(*, param: Type) -> ReturnType:`
-  * Named parameters ONLY (with * before params)
-  * Full type annotations required
-  * NO positional args, NO *args, NO **kwargs
-- Include 2-3 example test cases WITH expected outputs IN problem statement
-- Test suite must have 10-15 DIVERSE test cases covering all scenarios
-- EVERY test case MUST have actual assertions - NO empty tests with just 'pass'
-- Use INHERENT algorithmic complexity (sophisticated DP, graph algorithms, optimization)
-- AVOID layering unrelated constraints (e.g., sum + XOR + product together)
-- Focus on ONE sophisticated algorithmic challenge
-
-Your problem will be AUTO-VALIDATED. Failures will be REJECTED."""
+        from app.services.prompt_templates import get_code_generation_prompt
+        return get_code_generation_prompt(validation_feedback)
 
     def _get_self_repair_prompt(self) -> str:
         """Get prompt for self-repair problems."""
-        return """Generate a challenging self-repair problem following the LiveCodeBench format.
-
-**STRICT FORMAT REQUIREMENTS:**
-
-1. **Problem Statement** (problem.txt):
-   - Natural language description
-   - Function signature with type hints: `def solve(param: Type) -> ReturnType:`
-   - Use "solve" as the entry point function name
-   - Include example inputs/outputs
-
-2. **Buggy Code** (buggy.py):
-   - Implement a SUBTLY BROKEN version of the solution
-   - Bug should be non-obvious (not syntax errors)
-   - Types of bugs: logic errors, off-by-one, edge case handling, algorithmic mistakes
-
-3. **Error Message** (error.txt):
-   - Must use ONE of these exact formats:
-
-   **Wrong Answer:**
-   ```
-   The above code is incorrect and does not pass the testcase.
-   Input: [specific input]
-   Output: [actual output]
-   Expected: [expected output]
-   ```
-
-   **Time Limit Exceeded:**
-   ```
-   The above code is incorrect and exceeds the time limit.
-   Input: [specific input]
-   ```
-
-   **Runtime Error:**
-   ```
-   The above code is incorrect and has a runtime error.
-   Input: [specific input]
-   Error Message: [error message]
-   ```
-
-4. **Correct Solution** (src/main.py):
-   - Fixed version that passes all tests
-   - Use `solve` as entry point
-
-5. **Test Cases** (test.py):
-   - 5-10 test cases
-   - Import: `from src.main import solve`
-   - Must include the failing test case
-
-**OUTPUT FORMAT:**
-```
-PROBLEM_NAME: short-kebab-case-name
-
-PROBLEM_STATEMENT:
-[Your problem description]
-
-BUGGY_CODE:
-```python
-[Buggy implementation]
-```
-
-ERROR_MESSAGE:
-[Error in exact format above]
-
-SOLUTION:
-```python
-[Correct solution]
-```
-
-TESTS:
-```python
-[Test cases]
-```
-
-ENTRY_POINT: solve
-```
-
-**CRITICAL REQUIREMENTS:**
-
-🚨 MOST IMPORTANT: VERIFY YOUR CORRECT SOLUTION IS 100% CORRECT! 🚨
-Before submitting, mentally trace through your CORRECT SOLUTION with EVERY test case.
-Ensure your solution logic is correct and will pass ALL test cases you create.
-If your solution fails even ONE test case, the entire problem will be REJECTED.
-Double-check edge cases, boundary conditions, and your algorithm logic.
-Your correct solution MUST be perfect - this is non-negotiable.
-
-- Bug should be subtle and realistic
-- Error message must follow exact format
-- Make it HARD to debug"""
+        from app.services.prompt_templates import get_self_repair_prompt
+        return get_self_repair_prompt()
 
     def _parse_problem_response(
         self, content: str, problem_type: str

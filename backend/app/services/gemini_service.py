@@ -183,165 +183,8 @@ CRITICAL: Verify your solution is CORRECT before submitting.
         
         Returns: (problem_name, problem_txt, main_py, test_py, metadata)
         """
-        # Get rejection statistics for feedback
-        feedback = self._get_generation_feedback()
-        
-        prompt = f"""You are an expert competitive programming problem designer tasked with creating ORIGINAL, CREATIVE problems that will challenge and stump Claude Sonnet 4.5 (one of the most advanced AI models).
-
-{feedback}
-
-{validation_feedback}
-
-"""
-        prompt += """
-
-CRITICAL SUCCESS CRITERIA:
-- Your problem MUST be creative, novel, and NOT similar to existing LeetCode problems
-- The problem should require deep algorithmic insight that is non-obvious
-- Your REFERENCE SOLUTION must be 100% CORRECT and pass ALL test cases
-- The problem should be HARD enough that Claude Sonnet 4.5 might fail 1-2 test cases when attempting to solve it
-- The problem should have subtle edge cases or require careful implementation
-- Test cases must be CORRECT - difficulty comes from the problem itself, NOT from wrong tests
-
-CREATIVITY GUIDELINES:
-- Combine multiple algorithmic concepts in unexpected ways (e.g., graph theory + number theory, dynamic programming + geometry)
-- Use non-standard problem domains (e.g., game theory, computational geometry, string algorithms with constraints)
-- Add subtle constraints that make standard approaches fail
-- Create problems that require counter-intuitive optimizations
-- Think about what makes problems hard for AI: ambiguous edge cases, multiple valid approaches with different complexities
-
-TECHNICAL REQUIREMENTS:
-1. Your REFERENCE SOLUTION must be 100% CORRECT and pass ALL 10-15 test cases
-2. The problem should be HARD enough that when Claude Sonnet 4.5 tries to solve it FROM SCRATCH, it might fail 1-2 tests
-3. Difficulty comes from ALGORITHMIC COMPLEXITY, not from incorrect test cases
-4. Require deep, multi-step algorithmic thinking (Hard difficulty) - NOT artificial complexity from layering unrelated constraints
-5. The problem statement MUST follow the LiveCodeBench template format EXACTLY
-6. Use NAMED PARAMETERS ONLY (no *args, **kwargs, or unnamed parameters)
-7. All parameters must be typed with Python type hints, and function return type must be specified
-8. Include EXACTLY 10-15 comprehensive test cases using unittest that cover diverse scenarios
-9. ALL TEST CASES MUST BE CORRECT - verify your reference solution passes every single test
-10. Include 2-3 example test cases in the problem statement as assert statements (including edge cases)
-11. Solution must be self-contained (no external dependencies, only standard library if needed)
-12. All code must be inside the solve function (or classes defined above it)
-13. No side effects, no print statements, no if __name__ == main in solution
-14. NO sys.setrecursionlimit() at module level - if needed, put it INSIDE the function
-15. Function signature MUST be in problem statement with full type hints
-
-QUALITY REQUIREMENTS (CRITICAL - WILL BE AUTO-VALIDATED):
-✅ YOUR REFERENCE SOLUTION MUST PASS ALL TESTS - verify this before submitting
-✅ Test cases must be CORRECT - the difficulty is in solving the problem, not in guessing wrong test expectations
-✅ Function signature MUST use Python type annotations: `def solve(*, nums: List[int], target: int) -> int:`
-✅ Function MUST use NAMED PARAMETERS ONLY (with * before params) - NO positional args, NO *args, NO **kwargs
-✅ Problem statement MUST be COMPLETELY UNAMBIGUOUS:
-   - Specify exact input/output format
-   - Clarify ALL edge cases (empty inputs, zeros, negatives, duplicates, etc.)
-   - State explicitly what happens in boundary conditions
-   - NO ambiguous phrases like "may or may not", "could be", "possibly"
-✅ Include 2-3 example test cases WITH expected outputs IN THE PROBLEM STATEMENT:
-   ```python
-   # Example 1: Basic case
-   assert solve(param1=value1, param2=value2) == expected_result
-   
-   # Example 2: Edge case
-   assert solve(param1=value3, param2=value4) == expected_result2
-   ```
-✅ Test suite MUST have 10-15 MEANINGFULLY DIFFERENT test cases covering all scenarios
-✅ EVERY test case MUST have actual assertions - NO empty tests with just 'pass'
-✅ Include at least ONE stress test with large inputs (n > 1000) to verify scalability
-✅ Algorithmic complexity should be INHERENT, not from layering unrelated constraints:
-   - GOOD: Complex graph traversal, sophisticated DP, optimization problem
-   - BAD: Combining sum + XOR + product constraints that don't naturally relate
-✅ Focus on ONE sophisticated algorithmic challenge, not multiple unrelated requirements
-
-VALIDATION: Your problem will be automatically validated. If it fails these checks, it will be REJECTED and you'll need to regenerate.
-
-IMPORTANT: The goal is to create a problem that is ALGORITHMICALLY HARD to solve, not to trick with wrong test cases or ambiguous requirements.
-
-Format your response EXACTLY as follows:
-
-PROBLEM_NAME: (short-kebab-case-name)
-
-PROBLEM_STATEMENT:
-```
-You are an expert Python programmer. You will be given a question (problem specification) and will generate a correct Python program that matches the specification and passes all tests. You will NOT return anything except for the program. Do not use the internet or any tools. Only use standard python library imports if needed, and include them above the solve function definition.
-
-Write a Python solution within `solve` that returns [natural language description of return]
-
-Question:
-
-[Your detailed problem description here - make it challenging and algorithmic]
-
-Format:
-
-```python
-def solve(*, param1: type1, param2: type2, ...) -> return_type:
-   # TODO
-```
-
-Examples:
-```python
-# Example 1: [description]
-assert solve(param1=value1, param2=value2) == expected_result
-
-# Example 2: [description - edge case]
-assert solve(param1=value3, param2=value4) == expected_result2
-
-# Example 3: [description - typical case]
-assert solve(param1=value5, param2=value6) == expected_result3
-```
-
-Constraints:
-- 1 <= param1 <= 10^5
-- [Specify all parameter constraints clearly]
-```
-
-SOLUTION:
-```python
-def solve(*, param1: type1, param2: type2, ...) -> return_type:
-    # Your complete solution here
-    pass
-```
-
-TEST_CASES:
-```python
-import unittest
-from src.main import solve
-
-class TestProblemName(unittest.TestCase):
-    def test_case_1(self):
-        self.assertEqual(solve(param1=val1, param2=val2), expected)
-    
-    # ... 10-15 total test methods covering edge cases, boundary conditions, normal cases
-    
-if __name__ == "__main__":
-    unittest.main()
-```
-
-METADATA:
-```json
-{
-  "name": "problem-name",
-  "entry_point": "solve",
-  "subdomain": "code-generation",
-  "dependencies": {}
-}
-```
-
-CRITICAL REQUIREMENTS:
-- Use 'solve' as the function name (entry_point must be "solve")
-- Use named parameters with type hints
-- Problem statement must follow the template format exactly
-- Include example assert statements in the problem statement
-- Make it original, creative, and algorithmically challenging
-- Think like a competitive programmer creating a problem to stump the best AI models
-- Avoid common patterns - be creative and unexpected in your problem design
-
-🚨 MOST IMPORTANT: VERIFY YOUR SOLUTION IS CORRECT! 🚨
-Before submitting, mentally trace through your solution with the test cases.
-Ensure your solution logic is correct and will pass ALL test cases you create.
-If your solution fails even ONE test case, the entire problem will be REJECTED.
-Double-check edge cases, boundary conditions, and your algorithm logic.
-Your golden solution MUST be 100% correct - this is non-negotiable."""
+        from app.services.prompt_templates import get_code_generation_prompt
+        prompt = get_code_generation_prompt(validation_feedback)
 
         response = self.model.generate_content(prompt)
         text = response.text
@@ -406,56 +249,14 @@ Your golden solution MUST be 100% correct - this is non-negotiable."""
             main_py: The incorrect solution code
             test_py: The test cases
             test_output: The test execution output showing failures
-            attempt: Which attempt this is (1-3)
+            attempt: Which attempt this is (1-5)
             fix_history: List of previous fix attempts and their results
             
         Returns:
             Fixed solution code
         """
-        # Build history context
-        history_context = ""
-        if fix_history and len(fix_history) > 0:
-            history_context = "\n\nPREVIOUS FIX ATTEMPTS (that didn't work):\n"
-            for prev in fix_history:
-                history_context += f"\nAttempt {prev['attempt']}: {prev['failed']}/{prev['passed']+prev['failed']} tests still failed\n"
-                history_context += f"Output: {prev['output'][:200]}...\n"  # First 200 chars
-            history_context += "\n⚠️ DO NOT repeat the same approach! Try something different!\n"
-        
-        prompt = f"""Your previous solution FAILED the test cases. You need to fix it.
-
-ATTEMPT {attempt}/3{history_context}
-
-PROBLEM STATEMENT:
-```
-{problem_txt}
-```
-
-YOUR CURRENT SOLUTION (that's failing):
-```python
-{main_py}
-```
-
-TEST CASES:
-```python
-{test_py}
-```
-
-TEST OUTPUT (SHOWING FAILURES):
-```
-{test_output}
-```
-
-CRITICAL: Analyze why your solution failed and fix it!
-- Read the test output carefully to understand what went wrong
-- Identify the bug in your logic
-- If this is attempt 2 or 3, try a DIFFERENT approach than before
-- Fix the solution to pass ALL test cases
-- Do NOT change the function signature
-- Do NOT modify the test cases
-- Return ONLY the fixed solution code
-
-Respond with ONLY the corrected Python code (no explanations, no markdown):
-"""
+        from app.services.prompt_templates import get_fix_solution_prompt
+        prompt = get_fix_solution_prompt(problem_txt, main_py, test_py, test_output, attempt, fix_history)
         
         response = self.model.generate_content(prompt)
         fixed_code = response.text.strip()
@@ -468,15 +269,25 @@ Respond with ONLY the corrected Python code (no explanations, no markdown):
         
         return fixed_code
     
-    def generate_self_repair_problem(self) -> Tuple[str, str, str, str, str, str, Dict[str, Any]]:
+    def generate_self_repair_problem(self, validation_feedback: str = "") -> Tuple[str, str, str, str, str, str, Dict[str, Any]]:
         """
         Generate a self-repair problem
         
+        Args:
+            validation_feedback: Feedback from previous validation attempts (if any)
+        
         Returns: (problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata)
         """
-        feedback = self._get_generation_feedback()
+        from app.services.prompt_templates import get_self_repair_prompt
+        prompt = get_self_repair_prompt(validation_feedback)
         
-        prompt = feedback + """You are an expert at creating subtle, realistic bugs that challenge even the most advanced AI models like Claude Sonnet 4.5.
+        # Add extra context for self-repair
+        prompt += """
+
+ADDITIONAL REQUIREMENTS FOR SELF-REPAIR:
+- Bug should be subtle and realistic
+- Include error feedback showing exactly what failed
+- Correct solution MUST pass all tests
 
 CRITICAL SUCCESS CRITERIA:
 - The bug MUST be subtle, realistic, and non-obvious (not simple syntax errors)

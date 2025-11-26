@@ -126,10 +126,11 @@ def generate_and_validate_problem(
                     # Pass validation history to generator so it knows what to fix
                     validation_feedback = ""
                     if validation_history:
-                        validation_feedback = "\n\n🚨 PREVIOUS ATTEMPTS FAILED VALIDATION:\n"
+                        validation_feedback = f"ATTEMPT {validation_attempt}/{max_validation_attempts}\n\n"
+                        validation_feedback += "PREVIOUS FAILURES:\n"
                         for hist in validation_history:
-                            validation_feedback += f"\nAttempt {hist['attempt']}:\n{hist['issues']}\n"
-                        validation_feedback += "\n⚠️ YOU MUST FIX THESE ISSUES IN THIS ATTEMPT!\n"
+                            validation_feedback += f"{hist['issues']}\n"
+                        validation_feedback += f"\nFIX THESE ISSUES NOW! {max_validation_attempts - validation_attempt} attempts left.\n"
                     
                     problem_name, problem_txt, main_py, test_py, metadata = generator.generate_code_generation_problem(
                         validation_feedback=validation_feedback
