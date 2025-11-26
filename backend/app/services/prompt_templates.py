@@ -22,12 +22,35 @@ def get_code_generation_prompt(validation_feedback: str = "") -> str:
     else:
         prompt = ""
     
-    prompt += """Create a challenging algorithmic coding problem. Follow this EXACT format:
+    # Randomly select a category to encourage diversity
+    import random
+    categories = [
+        ("String Manipulation", "palindrome-partition-with-constraints, longest-valid-parentheses-subsequence, regex-pattern-matching-with-wildcards"),
+        ("Dynamic Programming", "coin-change-with-limited-denominations, longest-increasing-path-in-matrix, edit-distance-with-swaps"),
+        ("Tree Algorithms", "binary-tree-max-path-sum-with-constraints, lca-with-weighted-edges, tree-diameter-after-removal"),
+        ("Array/Sequence", "next-greater-element-circular, sliding-window-maximum-with-updates, subarray-sum-divisible-by-k"),
+        ("Math/Number Theory", "prime-factorization-queries, modular-exponentiation-chain, gcd-lcm-range-queries"),
+        ("Combinatorics", "count-distinct-subsequences, permutation-rank-with-duplicates, combination-sum-with-limits"),
+        ("Bit Manipulation", "xor-queries-on-subarray, count-pairs-with-and-value, maximum-xor-of-two-numbers"),
+        ("Stack/Queue", "largest-rectangle-in-histogram, next-smaller-element-circular, valid-parentheses-with-priorities"),
+        ("Heap/Priority Queue", "merge-k-sorted-lists-with-constraints, sliding-window-median, task-scheduler-with-cooldown"),
+        ("Hashing/Maps", "subarray-with-given-sum, longest-consecutive-sequence, group-anagrams-with-constraints"),
+        ("Greedy", "activity-selection-with-weights, fractional-knapsack-variant, job-scheduling-with-deadlines"),
+        ("Binary Search", "kth-smallest-in-sorted-matrix, search-in-rotated-sorted-array, median-of-two-sorted-arrays"),
+        ("Segment Tree/BIT", "range-sum-with-updates, count-inversions-in-range, range-minimum-query"),
+        ("Union Find", "number-of-islands-with-unions, redundant-connection-in-graph, accounts-merge-problem"),
+        ("Simulation", "robot-bounded-in-circle, spiral-matrix-traversal, game-of-life-with-rules"),
+    ]
+    selected_category, examples = random.choice(categories)
+    
+    prompt += f"""Create a challenging algorithmic coding problem in the category: **{selected_category}**
+
+IMPORTANT: Generate a problem specifically about {selected_category}. Do NOT generate graph/shortest-path problems unless that's your assigned category!
 
 PROBLEM_NAME: your-unique-descriptive-name-here
-(IMPORTANT: Create a UNIQUE, DESCRIPTIVE name that reflects the problem's core algorithm/concept. 
-Examples of GOOD names: max-subarray-with-k-distinct, shortest-path-with-teleports, optimal-binary-tree-merge
-Do NOT use generic names like "problem", "solution", "test", or copy example names!)
+(Create a UNIQUE name reflecting the {selected_category} concept.
+Examples for this category: {examples}
+Do NOT copy these examples - create something NEW and ORIGINAL!)
 
 PROBLEM_STATEMENT:
 ~~~
@@ -124,12 +147,30 @@ def get_self_repair_prompt(validation_feedback: str = "") -> str:
     else:
         prompt = ""
     
-    prompt += """Create a self-repair coding problem with buggy code. Follow this EXACT format:
+    # Randomly select a category to encourage diversity
+    import random
+    categories = [
+        ("String Manipulation", "fix-palindrome-checker, repair-regex-matcher, debug-string-compression"),
+        ("Dynamic Programming", "fix-fibonacci-memoization, repair-knapsack-dp, debug-longest-common-subsequence"),
+        ("Tree Algorithms", "fix-bst-insertion, repair-tree-traversal, debug-tree-height-calculation"),
+        ("Array/Sequence", "fix-binary-search, repair-merge-sort, debug-two-pointer-technique"),
+        ("Math/Number Theory", "fix-prime-sieve, repair-gcd-algorithm, debug-modular-arithmetic"),
+        ("Stack/Queue", "fix-balanced-parentheses, repair-stack-operations, debug-queue-implementation"),
+        ("Hashing/Maps", "fix-hashmap-collision, repair-frequency-counter, debug-anagram-checker"),
+        ("Greedy", "fix-activity-selection, repair-coin-change-greedy, debug-interval-scheduling"),
+        ("Binary Search", "fix-rotated-array-search, repair-lower-bound, debug-peak-element-finder"),
+        ("Sorting", "fix-quicksort-partition, repair-heapsort, debug-counting-sort"),
+    ]
+    selected_category, examples = random.choice(categories)
+    
+    prompt += f"""Create a self-repair coding problem with buggy code in the category: **{selected_category}**
+
+IMPORTANT: Generate a problem specifically about {selected_category}. Create a subtle bug related to this topic.
 
 PROBLEM_NAME: your-unique-descriptive-name-here
-(IMPORTANT: Create a UNIQUE, DESCRIPTIVE name that reflects the problem's core algorithm/concept.
-Examples of GOOD names: fix-cycle-detection-dfs, repair-lru-cache-eviction, debug-dijkstra-negative-weights
-Do NOT use generic names like "problem", "solution", "test", or copy example names!)
+(Create a UNIQUE name reflecting the {selected_category} bug.
+Examples for this category: {examples}
+Do NOT copy these examples - create something NEW and ORIGINAL!)
 
 PROBLEM_STATEMENT:
 ~~~
