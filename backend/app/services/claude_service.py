@@ -252,13 +252,24 @@ MAKE THEM SIGNIFICANTLY HARDER:
         name_match = re.search(r"PROBLEM_NAME:\s*(.+)", content)
         problem_name = name_match.group(1).strip() if name_match else None
         
-        # Extract problem statement
+        # Extract problem statement - try ~~~ first (our format), then fallback to ```
         problem_match = re.search(
-            r"PROBLEM_STATEMENT:\s*\n(.*?)(?=BUGGY_CODE:|SOLUTION:)",
+            r"PROBLEM_STATEMENT:\s*~~~\n?(.*?)~~~",
             content,
             re.DOTALL,
         )
+        if not problem_match:
+            # Fallback to ``` or just content until next section
+            problem_match = re.search(
+                r"PROBLEM_STATEMENT:\s*\n(.*?)(?=BUGGY_CODE:|SOLUTION:)",
+                content,
+                re.DOTALL,
+            )
         problem_statement = problem_match.group(1).strip() if problem_match else ""
+        
+        # Clean up any remaining ``` markers from problem statement
+        problem_statement = re.sub(r'^```\w*\n?', '', problem_statement)
+        problem_statement = re.sub(r'\n?```$', '', problem_statement)
 
         # Extract solution
         solution_match = re.search(
@@ -266,10 +277,14 @@ MAKE THEM SIGNIFICANTLY HARDER:
         )
         solution = solution_match.group(1).strip() if solution_match else ""
 
-        # Extract tests
+        # Extract tests - try TEST_CASES first (our format), then TESTS
         tests_match = re.search(
-            r"TESTS:\s*\n```python\s*\n(.*?)\n```", content, re.DOTALL
+            r"TEST_CASES:\s*\n```python\s*\n(.*?)\n```", content, re.DOTALL
         )
+        if not tests_match:
+            tests_match = re.search(
+                r"TESTS:\s*\n```python\s*\n(.*?)\n```", content, re.DOTALL
+            )
         tests = tests_match.group(1).strip() if tests_match else ""
 
         # Extract entry point from response or from solution code

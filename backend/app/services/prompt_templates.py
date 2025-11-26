@@ -27,29 +27,27 @@ def get_code_generation_prompt(validation_feedback: str = "") -> str:
 PROBLEM_NAME: kebab-case-name
 
 PROBLEM_STATEMENT:
-```
+~~~
 You are an expert Python programmer. You will be given a question (problem specification) and will generate a correct Python program that matches the specification and passes all tests.
 
 Question:
 [Describe the problem clearly - what needs to be computed/returned]
 
 Format:
-```python
-def solve(*, param1: Type1, param2: Type2) -> ReturnType:
-    # TODO
-```
+
+    def solve(*, param1: Type1, param2: Type2) -> ReturnType:
+        # TODO
 
 Examples:
-```python
-# Example 1: [description]
-assert solve(param1=value1, param2=value2) == expected1
 
-# Example 2: [edge case]
-assert solve(param1=value3, param2=value4) == expected2
+    # Example 1: [description]
+    assert solve(param1=value1, param2=value2) == expected1
 
-# Example 3: [another case]
-assert solve(param1=value5, param2=value6) == expected3
-```
+    # Example 2: [edge case]
+    assert solve(param1=value3, param2=value4) == expected2
+
+    # Example 3: [another case]
+    assert solve(param1=value5, param2=value6) == expected3
 
 Constraints:
 - 1 <= n <= 10^5
@@ -59,7 +57,7 @@ Edge Cases:
 - Empty input returns X
 - Single element returns Y
 - [other edge cases]
-```
+~~~
 
 SOLUTION:
 ```python
@@ -96,9 +94,9 @@ METADATA:
 ```
 
 REQUIREMENTS:
-1. PROBLEM_STATEMENT must include: Format section with `def solve(*, ...)`, Examples section with 2-3 assert statements, Constraints section
-2. Use ONLY named parameters with `*` (e.g., `def solve(*, nums: List[int]) -> int:`)
-3. Include 10-15 test cases with real assertions (no empty `pass` tests)
+1. PROBLEM_STATEMENT must include: Format section with function signature, Examples section with 2-3 assert statements, Constraints section
+2. Use ONLY named parameters with * (e.g., def solve(*, nums: List[int]) -> int:)
+3. Include 10-15 test cases with real assertions (no empty pass tests)
 4. Your solution MUST pass all tests - verify before submitting
 5. Make it algorithmically challenging (DP, graphs, etc.)"""
     
@@ -128,25 +126,23 @@ def get_self_repair_prompt(validation_feedback: str = "") -> str:
 PROBLEM_NAME: kebab-case-name
 
 PROBLEM_STATEMENT:
-```
+~~~
 Question:
 [Describe the problem clearly]
 
 Format:
-```python
-def solve(*, param1: Type1) -> ReturnType:
-    # TODO
-```
+
+    def solve(*, param1: Type1) -> ReturnType:
+        # TODO
 
 Examples:
-```python
-assert solve(param1=value1) == expected1
-assert solve(param1=value2) == expected2
-```
+
+    assert solve(param1=value1) == expected1
+    assert solve(param1=value2) == expected2
 
 Constraints:
 - [constraints]
-```
+~~~
 
 BUGGY_CODE:
 ```python

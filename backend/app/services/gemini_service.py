@@ -195,8 +195,11 @@ CRITICAL: Verify your solution is CORRECT before submitting.
             raise ValueError("Could not extract problem name")
         problem_name = name_match.group(1).strip()
         
-        # Extract sections
-        problem_match = re.search(r'PROBLEM_STATEMENT:\s*```(?:txt)?\n(.*?)```', text, re.DOTALL)
+        # Extract sections - PROBLEM_STATEMENT uses ~~~ to avoid nested code block issues
+        problem_match = re.search(r'PROBLEM_STATEMENT:\s*~~~\n?(.*?)~~~', text, re.DOTALL)
+        if not problem_match:
+            # Fallback to ``` if LLM didn't follow ~~~ format
+            problem_match = re.search(r'PROBLEM_STATEMENT:\s*```(?:txt)?\n(.*?)```', text, re.DOTALL)
         solution_match = re.search(r'SOLUTION:\s*```python\n(.*?)```', text, re.DOTALL)
         test_match = re.search(r'TEST_CASES:\s*```python\n(.*?)```', text, re.DOTALL)
         metadata_match = re.search(r'METADATA:\s*```json\n(.*?)```', text, re.DOTALL)
