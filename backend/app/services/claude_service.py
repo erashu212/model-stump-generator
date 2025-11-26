@@ -30,14 +30,17 @@ class ClaudeService:
         self.client = Anthropic(api_key=settings.anthropic_api_key)
         self.model = model or "claude-opus-4-20250514"
 
-    def generate_code_generation_problem(self) -> Tuple[str, str, str, str, Dict[str, Any]]:
+    def generate_code_generation_problem(self, validation_feedback: str = "") -> Tuple[str, str, str, str, Dict[str, Any]]:
         """
         Generate a code generation problem.
+
+        Args:
+            validation_feedback: Feedback from previous validation attempts (if any)
 
         Returns:
             Tuple of (problem_name, problem_txt, main_py, test_py, metadata)
         """
-        prompt = self._get_code_generation_prompt()
+        prompt = self._get_code_generation_prompt(validation_feedback)
 
         try:
             response = self.client.messages.create(
@@ -250,11 +253,11 @@ MAKE THEM SIGNIFICANTLY HARDER:
         except:
             return ""
     
-    def _get_code_generation_prompt(self) -> str:
+    def _get_code_generation_prompt(self, validation_feedback: str = "") -> str:
         """Get prompt for code generation problems."""
         feedback = self._get_generation_feedback()
         
-        return feedback + """Generate a challenging code generation problem following the LiveCodeBench format.
+        return feedback + validation_feedback + """Generate a challenging code generation problem following the LiveCodeBench format.
 
 **STRICT FORMAT REQUIREMENTS:**
 

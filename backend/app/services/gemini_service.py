@@ -174,9 +174,12 @@ CRITICAL: Verify your solution is CORRECT before submitting.
         
         return test_py
     
-    def generate_code_generation_problem(self) -> Tuple[str, str, str, str, Dict[str, Any]]:
+    def generate_code_generation_problem(self, validation_feedback: str = "") -> Tuple[str, str, str, str, Dict[str, Any]]:
         """
         Generate a code-generation problem
+        
+        Args:
+            validation_feedback: Feedback from previous validation attempts (if any)
         
         Returns: (problem_name, problem_txt, main_py, test_py, metadata)
         """
@@ -186,6 +189,8 @@ CRITICAL: Verify your solution is CORRECT before submitting.
         prompt = f"""You are an expert competitive programming problem designer tasked with creating ORIGINAL, CREATIVE problems that will challenge and stump Claude Sonnet 4.5 (one of the most advanced AI models).
 
 {feedback}
+
+{validation_feedback}
 
 """
         prompt += """
