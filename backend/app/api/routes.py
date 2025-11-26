@@ -234,8 +234,8 @@ async def export_problem(
     """
     Export all problem files as a zip archive
     
-    Filename format: {YYYYMMDD}-ashutosh-{problem_name}.zip
-    Example: 20251126-ashutosh-quantum-state-collapse.zip
+    Filename format: {YYYY-MM-DD}-ashutosh-{problem_name}.zip
+    Example: 2025-11-26-ashutosh-quantum-state-collapse.zip
     """
     problem = db.query(Problem).filter(Problem.id == problem_id).first()
     
@@ -246,8 +246,8 @@ async def export_problem(
     if not folder_path.exists():
         raise HTTPException(status_code=404, detail="Problem folder not found")
     
-    # Generate filename: {YYYYMMDD}-ashutosh-{problem_name}
-    date_str = problem.created_at.strftime("%Y%m%d")
+    # Generate filename: {YYYY-MM-DD}-ashutosh-{problem_name}
+    date_str = problem.created_at.strftime("%Y-%m-%d")
     export_name = f"{date_str}-ashutosh-{problem.name}"
     
     # Create a temporary zip file
