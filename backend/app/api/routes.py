@@ -133,7 +133,9 @@ async def list_problems(
             created_at=problem.created_at,
             generator_name=problem.generator_name,
             claude_passed=claude_result.passed_tests if claude_result else None,
-            claude_failed=claude_result.failed_tests if claude_result else None
+            claude_failed=claude_result.failed_tests if claude_result else None,
+            exported=problem.exported if problem.exported else False,
+            exported_at=problem.exported_at
         ))
     
     return result
@@ -236,6 +238,8 @@ async def export_problem(
     
     Filename format: {YYYY-MM-DD}-ashutosh-{problem_name}.zip
     Example: 2025-11-26-ashutosh-quantum-state-collapse.zip
+    
+    Also marks the problem as exported.
     """
     problem = db.query(Problem).filter(Problem.id == problem_id).first()
     
@@ -245,6 +249,12 @@ async def export_problem(
     folder_path = Path(problem.folder_path)
     if not folder_path.exists():
         raise HTTPException(status_code=404, detail="Problem folder not found")
+    
+    # Mark as exported
+    from datetime import datetime
+    problem.exported = True
+    problem.exported_at = datetime.utcnow()
+    db.commit()
     
     # Generate filename: {YYYY-MM-DD}-ashutosh-{problem_name}
     date_str = problem.created_at.strftime("%Y-%m-%d")
@@ -274,6 +284,28 @@ async def export_problem(
         # Clean up on error
         shutil.rmtree(temp_dir, ignore_errors=True)
         raise HTTPException(status_code=500, detail=f"Failed to create zip file: {str(e)}")
+
+
+@router.patch("/problems/{problem_id}/exported")
+async def toggle_exported(
+    problem_id: int,
+    exported: bool = Query(..., description="Set exported status"),
+    db: Session = Depends(get_db)
+):
+    """
+    Toggle the exported status of a problem.
+    """
+    problem = db.query(Problem).filter(Problem.id == problem_id).first()
+    
+    if not problem:
+        raise HTTPException(status_code=404, detail="Problem not found")
+    
+    from datetime import datetime
+    problem.exported = exported
+    problem.exported_at = datetime.utcnow() if exported else None
+    db.commit()
+    
+    return {"success": True, "exported": problem.exported}
 
 
 @router.post("/generate-competitive", response_model=dict)

@@ -1,6 +1,6 @@
 """Database models"""
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, JSON, Text, Enum
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, JSON, Text, Enum, Boolean
 from sqlalchemy.orm import relationship
 import enum
 
@@ -36,6 +36,10 @@ class Problem(Base):
     metadata_json = Column(JSON, nullable=True)
     error_message = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    
+    # Export tracking
+    exported = Column(Boolean, nullable=False, default=False)  # Whether problem has been exported
+    exported_at = Column(DateTime, nullable=True)  # When it was exported
     
     # Competitive generation fields
     generator_name = Column(String, nullable=True, index=True)  # e.g., "gemini-2.0-flash-exp"

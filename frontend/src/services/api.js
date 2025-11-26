@@ -59,6 +59,12 @@ export const exportProblem = (problemId) => {
   return `${API_URL}/api/problems/${problemId}/export`;
 };
 
+// Toggle exported status
+export const toggleExported = async (problemId, exported) => {
+  const response = await api.patch(`/problems/${problemId}/exported?exported=${exported}`);
+  return response.data;
+};
+
 // Statistics
 export const getStats = async () => {
   const response = await api.get('/stats');

@@ -56,6 +56,8 @@ class ProblemListResponse(BaseModel):
     generator_name: Optional[str] = None
     claude_passed: Optional[int] = None
     claude_failed: Optional[int] = None
+    exported: bool = False
+    exported_at: Optional[datetime] = None
     
     class Config:
         from_attributes = True

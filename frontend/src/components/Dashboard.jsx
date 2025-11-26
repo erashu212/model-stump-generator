@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
-import { generateProblems, getTaskStatus, listProblems, getProblem, listProblemFiles, downloadProblemFile, exportProblem, retryProblem } from '../services/api';
+import { generateProblems, getTaskStatus, listProblems, getProblem, listProblemFiles, downloadProblemFile, exportProblem, retryProblem, toggleExported } from '../services/api';
 import ProgressTracker from './ProgressTracker';
 
 function Dashboard() {
@@ -21,6 +21,7 @@ function Dashboard() {
     problemCount: 3,
     codeGenRatio: 1,
   });
+  const [exportFilter, setExportFilter] = useState('all'); // 'all', 'exported', 'not-exported'
 
   useEffect(() => {
     loadProblems();
@@ -281,7 +282,41 @@ function Dashboard() {
       {/* Problems Grid */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-3xl font-bold text-gray-900">Recent Problems</h2>
+          <div className="flex items-center gap-4">
+            <h2 className="text-3xl font-bold text-gray-900">Recent Problems</h2>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setExportFilter('all')}
+                className={`px-3 py-1 rounded-lg text-sm font-medium transition-all ${
+                  exportFilter === 'all' 
+                    ? 'bg-gray-800 text-white' 
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                All
+              </button>
+              <button
+                onClick={() => setExportFilter('exported')}
+                className={`px-3 py-1 rounded-lg text-sm font-medium transition-all ${
+                  exportFilter === 'exported' 
+                    ? 'bg-green-600 text-white' 
+                    : 'bg-green-50 text-green-700 hover:bg-green-100'
+                }`}
+              >
+                ✅ Exported
+              </button>
+              <button
+                onClick={() => setExportFilter('not-exported')}
+                className={`px-3 py-1 rounded-lg text-sm font-medium transition-all ${
+                  exportFilter === 'not-exported' 
+                    ? 'bg-orange-600 text-white' 
+                    : 'bg-orange-50 text-orange-700 hover:bg-orange-100'
+                }`}
+              >
+                📦 Not Exported
+              </button>
+            </div>
+          </div>
           <button
             onClick={loadProblems}
             className="px-4 py-2 bg-white rounded-xl shadow-md hover:shadow-lg transition-all text-gray-700 font-medium border border-gray-200"
@@ -302,7 +337,13 @@ function Dashboard() {
           </div>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {problems.map((problem) => (
+            {problems
+              .filter(p => {
+                if (exportFilter === 'exported') return p.exported;
+                if (exportFilter === 'not-exported') return !p.exported;
+                return true;
+              })
+              .map((problem) => (
               <div
                 key={problem.id}
                 onClick={() => handleViewProblem(problem.id)}
@@ -333,6 +374,11 @@ function Dashboard() {
                           : 'bg-orange-50 text-orange-700 border border-orange-200'
                       }`}>
                         {problem.generator_name === 'gemini' ? '✨ Gemini' : '🤖 Claude'}
+                      </span>
+                    )}
+                    {problem.exported && (
+                      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-200">
+                        ✅ Exported
                       </span>
                     )}
                   </div>
