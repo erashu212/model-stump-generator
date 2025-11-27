@@ -164,6 +164,104 @@ class TestRunner:
 
         return "\n".join(error_lines[:50])  # Limit to first 50 lines
 
+    def run_with_custom_code(
+        self, folder_path: str, custom_code: str
+    ) -> Tuple[int, int, int, str, Dict[str, Any]]:
+        """
+        Run tests with custom code instead of the golden solution.
+        Used to verify external model responses (e.g., from GitHub pipeline).
+
+        Args:
+            folder_path: Path to the problem folder
+            custom_code: The code to test (replaces src/main.py)
+
+        Returns:
+            Tuple of (passed, failed, total, output, error_details)
+        """
+        folder = Path(folder_path)
+        test_file = folder / "test.py"
+
+        if not test_file.exists():
+            return (0, 0, 0, "", {"error": "test.py not found"})
+
+        # Create a temporary directory to run tests in isolation
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+
+            # Copy the problem folder to temp directory
+            shutil.copytree(folder, tmp_path / "problem")
+            test_dir = tmp_path / "problem"
+
+            # Replace src/main.py with custom code
+            src_dir = test_dir / "src"
+            src_dir.mkdir(exist_ok=True)
+            main_py = src_dir / "main.py"
+            main_py.write_text(custom_code)
+
+            # Run the tests with verbose output
+            try:
+                result = subprocess.run(
+                    ["python", "-m", "unittest", "test.py", "-v"],
+                    cwd=test_dir,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+
+                output = result.stdout + result.stderr
+                
+                # Parse test results
+                passed, failed, total = self._parse_test_output(output)
+
+                # Extract error details if any
+                error_details = {}
+                if failed > 0:
+                    error_text = self._extract_error_details(output)
+                    error_details = {
+                        "errors": error_text.split("\n") if error_text else [],
+                        "full_output": output
+                    }
+
+                return (passed, failed, total, output, error_details)
+
+            except subprocess.TimeoutExpired:
+                return (0, 0, 0, "Test execution timed out after 30 seconds", {
+                    "error": "TimeoutError",
+                    "message": "Test execution timed out after 30 seconds"
+                })
+            except Exception as e:
+                return (0, 0, 0, str(e), {
+                    "error": type(e).__name__,
+                    "message": str(e)
+                })
+
+    def extract_all_test_results(self, output: str) -> list:
+        """
+        Extract individual test results from verbose unittest output.
+        
+        Args:
+            output: Verbose test output
+            
+        Returns:
+            List of dicts with test name and status
+        """
+        results = []
+        lines = output.split("\n")
+        
+        for line in lines:
+            # Match patterns like "test_example1 (test.TestSolution) ... ok"
+            # or "test_example1 (test.TestSolution) ... FAIL"
+            match = re.match(r"^(test_\w+)\s+\([^)]+\)\s+\.\.\.\s+(\w+)", line)
+            if match:
+                test_name = match.group(1)
+                status = match.group(2).upper()
+                results.append({
+                    "name": test_name,
+                    "status": "PASS" if status == "OK" else status
+                })
+        
+        return results
+
 
 # Singleton instance
 test_runner = TestRunner()

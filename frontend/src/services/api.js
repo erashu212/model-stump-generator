@@ -77,5 +77,34 @@ export const retryProblem = async (problemId) => {
   return response.data;
 };
 
+// Verify external code against problem tests
+export const verifyResponse = async (problemId, code) => {
+  const response = await api.post(`/problems/${problemId}/verify`, null, {
+    params: { code }
+  });
+  return response.data;
+};
+
+// Get failure explanation for accepted problem
+export const getFailureExplanation = (problemId) => {
+  return `${API_URL}/api/problems/${problemId}/failure-explanation`;
+};
+
+// Generate failure explanation
+export const generateFailureExplanation = async (problemId, claudeCode = null) => {
+  const response = await api.post(`/problems/${problemId}/generate-failure-explanation`, null, {
+    params: claudeCode ? { claude_code: claudeCode } : {}
+  });
+  return response.data;
+};
+
+// Increase problem complexity (when Claude passes)
+export const increaseComplexity = async (problemId, claudeCode = null) => {
+  const response = await api.post(`/problems/${problemId}/increase-complexity`, null, {
+    params: claudeCode ? { claude_code: claudeCode } : {}
+  });
+  return response.data;
+};
+
 export default api;
 

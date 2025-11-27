@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
-import { generateProblems, getTaskStatus, listProblems, getProblem, listProblemFiles, downloadProblemFile, exportProblem, retryProblem, toggleExported } from '../services/api';
+import { generateProblems, getTaskStatus, listProblems, getProblem, listProblemFiles, downloadProblemFile, exportProblem, retryProblem, toggleExported, verifyResponse, getFailureExplanation, increaseComplexity } from '../services/api';
 import ProgressTracker from './ProgressTracker';
 
 function Dashboard() {
@@ -15,7 +15,12 @@ function Dashboard() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [loadingFiles, setLoadingFiles] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
-  const [activeTab, setActiveTab] = useState('files'); // 'files' or 'results'
+  const [activeTab, setActiveTab] = useState('files'); // 'files', 'results', or 'verify'
+  
+  // Verify Response state
+  const [verifyCode, setVerifyCode] = useState('');
+  const [verifyResult, setVerifyResult] = useState(null);
+  const [verifying, setVerifying] = useState(false);
   
   const [formData, setFormData] = useState({
     problemCount: 3,
@@ -546,6 +551,16 @@ function Dashboard() {
                       >
                         🤖 Claude Test Results
                       </button>
+                      <button
+                        onClick={() => { setActiveTab('verify'); setVerifyResult(null); }}
+                        className={`${
+                          activeTab === 'verify'
+                            ? 'border-purple-500 text-purple-600 bg-white'
+                            : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                        } whitespace-nowrap py-4 px-6 border-b-2 font-semibold text-sm transition-colors`}
+                      >
+                        🔬 Verify Response
+                      </button>
                     </div>
                   </div>
 
@@ -631,20 +646,17 @@ function Dashboard() {
                           />
                         </div>
                       </div>
-                    ) : (
+                    ) : activeTab === 'results' ? (
                       <div className="h-full overflow-y-auto">
-                        {/* Test Results Content */}
+                        {/* This was moved from below - Test Results Content */}
                         {selectedProblem?.test_results && selectedProblem.test_results.length > 0 ? (
                           <div className="p-6 space-y-6">
                             {selectedProblem.test_results.map((result) => (
                               <div key={result.id} className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
-                                {/* Result Header */}
                                 <div className="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 border-b border-gray-200">
                                   <div className="flex items-center justify-between">
                                     <div>
-                                      <h3 className="text-lg font-bold text-gray-900 mb-1">
-                                        🤖 {result.model_name}
-                                      </h3>
+                                      <h3 className="text-lg font-bold text-gray-900 mb-1">🤖 {result.model_name}</h3>
                                       <div className="flex items-center gap-4 text-sm">
                                         <span className="flex items-center gap-1">
                                           <span className="font-bold text-emerald-600">{result.passed_tests}</span>
@@ -662,36 +674,23 @@ function Dashboard() {
                                     </div>
                                     {result.failed_tests > 0 ? (
                                       <div className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-lg font-bold">
-                                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                                        </svg>
-                                        STUMPED CLAUDE
+                                        ✓ STUMPED
                                       </div>
                                     ) : (
                                       <div className="flex items-center gap-2 px-4 py-2 bg-red-500 text-white rounded-lg font-bold">
-                                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                                        </svg>
-                                        TOO EASY
+                                        ✗ TOO EASY
                                       </div>
                                     )}
                                   </div>
                                 </div>
-
-                                {/* Execution Output */}
                                 {result.execution_output && (
                                   <div className="p-6">
                                     <div className="flex items-center justify-between mb-3">
-                                      <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wide">
-                                        Test Execution Output
-                                      </h4>
+                                      <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wide">Test Execution Output</h4>
                                       <button
                                         onClick={() => navigator.clipboard.writeText(result.execution_output)}
                                         className="px-3 py-1.5 text-xs bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium flex items-center gap-1"
                                       >
-                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                        </svg>
                                         Copy
                                       </button>
                                     </div>
@@ -709,23 +708,8 @@ function Dashboard() {
                                           scrollBeyondLastLine: false,
                                           automaticLayout: true,
                                           wordWrap: 'on',
-                                          fontFamily: 'Monaco, Menlo, "Courier New", monospace',
                                         }}
                                       />
-                                    </div>
-                                  </div>
-                                )}
-
-                                {/* Error Details */}
-                                {result.error_details && (
-                                  <div className="px-6 pb-6">
-                                    <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wide mb-3">
-                                      Error Details
-                                    </h4>
-                                    <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                                      <pre className="text-sm text-red-800 whitespace-pre-wrap font-mono">
-                                        {JSON.stringify(result.error_details, null, 2)}
-                                      </pre>
                                     </div>
                                   </div>
                                 )}
@@ -734,11 +718,174 @@ function Dashboard() {
                           </div>
                         ) : (
                           <div className="flex flex-col items-center justify-center h-full text-gray-500">
-                            <svg className="w-16 h-16 mb-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
                             <p className="text-lg font-medium">No test results available</p>
-                            <p className="text-sm text-gray-400 mt-1">This problem hasn't been validated yet</p>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      /* Verify Response Tab */
+                      <div className="h-full flex flex-col p-6">
+                        <div className="mb-4">
+                          <h3 className="text-lg font-bold text-gray-900 mb-2">🔬 Verify External Response</h3>
+                          <p className="text-sm text-gray-600">
+                            Paste Claude's response from the GitHub pipeline to verify it against this problem's tests.
+                          </p>
+                        </div>
+                        
+                        {/* Code Input */}
+                        <div className="flex-1 flex flex-col min-h-0">
+                          <div className="flex items-center justify-between mb-2">
+                            <label className="text-sm font-medium text-gray-700">Claude's Code:</label>
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => setVerifyCode('')}
+                                className="px-3 py-1.5 text-xs bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
+                              >
+                                Clear
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex-1 min-h-[200px] border border-gray-300 rounded-lg overflow-hidden">
+                            <Editor
+                              height="100%"
+                              language="python"
+                              value={verifyCode}
+                              onChange={(value) => setVerifyCode(value || '')}
+                              theme="vs-dark"
+                              options={{
+                                minimap: { enabled: false },
+                                fontSize: 14,
+                                lineNumbers: 'on',
+                                scrollBeyondLastLine: false,
+                                automaticLayout: true,
+                                wordWrap: 'on',
+                              }}
+                            />
+                          </div>
+                        </div>
+                        
+                        {/* Action Buttons */}
+                        <div className="flex gap-3 mt-4">
+                          <button
+                            onClick={async () => {
+                              if (!verifyCode.trim()) {
+                                alert('Please paste Claude\'s code first');
+                                return;
+                              }
+                              setVerifying(true);
+                              try {
+                                const result = await verifyResponse(selectedProblem.id, verifyCode);
+                                setVerifyResult(result);
+                              } catch (err) {
+                                alert('Error verifying: ' + (err.response?.data?.detail || err.message));
+                              } finally {
+                                setVerifying(false);
+                              }
+                            }}
+                            disabled={verifying || !verifyCode.trim()}
+                            className="flex-1 px-4 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-semibold flex items-center justify-center gap-2"
+                          >
+                            {verifying ? (
+                              <>
+                                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                                Running Tests...
+                              </>
+                            ) : (
+                              <>🧪 Run Tests</>
+                            )}
+                          </button>
+                          
+                          {verifyResult && !verifyResult.success && (
+                            <button
+                              onClick={async () => {
+                                if (!confirm('Generate a harder version of this problem?')) return;
+                                try {
+                                  setGenerating(true);
+                                  const result = await increaseComplexity(selectedProblem.id, verifyCode);
+                                  setActiveTask(result.task_id);
+                                  alert(`Started generating harder version!\nTask ID: ${result.task_id}`);
+                                  setDrawerOpen(false);
+                                } catch (err) {
+                                  alert('Error: ' + (err.response?.data?.detail || err.message));
+                                  setGenerating(false);
+                                }
+                              }}
+                              className="px-4 py-3 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-semibold flex items-center gap-2"
+                            >
+                              🔥 Increase Complexity
+                            </button>
+                          )}
+                        </div>
+                        
+                        {/* Verify Results */}
+                        {verifyResult && (
+                          <div className={`mt-4 p-4 rounded-lg border-2 ${
+                            verifyResult.success 
+                              ? 'bg-green-50 border-green-500' 
+                              : 'bg-red-50 border-red-500'
+                          }`}>
+                            <div className="flex items-center justify-between mb-3">
+                              <h4 className={`text-lg font-bold ${verifyResult.success ? 'text-green-700' : 'text-red-700'}`}>
+                                {verifyResult.success ? '✅ Problem Valid!' : '❌ Problem Too Easy!'}
+                              </h4>
+                              <div className="flex items-center gap-4 text-sm">
+                                <span className="flex items-center gap-1">
+                                  <span className="font-bold text-emerald-600">{verifyResult.passed}</span>
+                                  <span className="text-gray-600">passed</span>
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <span className="font-bold text-red-600">{verifyResult.failed}</span>
+                                  <span className="text-gray-600">failed</span>
+                                </span>
+                              </div>
+                            </div>
+                            <p className={`text-sm ${verifyResult.success ? 'text-green-600' : 'text-red-600'}`}>
+                              {verifyResult.message}
+                            </p>
+                            
+                            {/* Test Results Detail */}
+                            {verifyResult.test_results && verifyResult.test_results.length > 0 && (
+                              <div className="mt-3 space-y-1">
+                                {verifyResult.test_results.map((test, idx) => (
+                                  <div key={idx} className={`text-xs font-mono px-2 py-1 rounded ${
+                                    test.status === 'PASS' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                                  }`}>
+                                    {test.status === 'PASS' ? '✓' : '✗'} {test.name}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            
+                            {/* Full Output Toggle */}
+                            {verifyResult.output && (
+                              <details className="mt-3">
+                                <summary className="cursor-pointer text-sm font-medium text-gray-700 hover:text-gray-900">
+                                  View Full Output
+                                </summary>
+                                <pre className="mt-2 p-3 bg-gray-900 text-gray-100 rounded text-xs overflow-x-auto max-h-64 overflow-y-auto">
+                                  {verifyResult.output}
+                                </pre>
+                              </details>
+                            )}
+                          </div>
+                        )}
+                        
+                        {/* Download Failure Explanation (for accepted problems) */}
+                        {selectedProblem?.status === 'accepted' && (
+                          <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <h4 className="text-sm font-bold text-blue-800">📄 Failure Explanation</h4>
+                                <p className="text-xs text-blue-600 mt-1">Download the explanation of why Claude failed</p>
+                              </div>
+                              <a
+                                href={getFailureExplanation(selectedProblem.id)}
+                                download
+                                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
+                              >
+                                Download
+                              </a>
+                            </div>
                           </div>
                         )}
                       </div>

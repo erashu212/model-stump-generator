@@ -589,6 +589,424 @@ async def retry_problem_validation(problem_id: int, db: Session = Depends(get_db
     }
 
 
+@router.post("/problems/{problem_id}/verify")
+async def verify_response(
+    problem_id: int,
+    code: str = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Verify an external model response against a problem's test cases.
+    
+    Use this to test Claude's response from the GitHub pipeline against
+    the problem's tests to confirm it truly fails.
+    
+    Args:
+        problem_id: The problem to test against
+        code: The code to test (e.g., Claude's response from pipeline)
+    
+    Returns:
+        Test results showing passed/failed tests
+    """
+    from app.services.test_runner import test_runner
+    
+    problem = db.query(Problem).filter(Problem.id == problem_id).first()
+    
+    if not problem:
+        raise HTTPException(status_code=404, detail="Problem not found")
+    
+    if not problem.folder_path:
+        raise HTTPException(status_code=400, detail="Problem has no folder path")
+    
+    if not code:
+        raise HTTPException(status_code=400, detail="No code provided to verify")
+    
+    # Run tests with the provided code
+    passed, failed, total, output, error_details = test_runner.run_with_custom_code(
+        problem.folder_path, code
+    )
+    
+    # Extract individual test results
+    test_results = test_runner.extract_all_test_results(output)
+    
+    return {
+        "problem_id": problem_id,
+        "problem_name": problem.name,
+        "passed": passed,
+        "failed": failed,
+        "total": total,
+        "success": failed > 0,  # Success means Claude failed (problem is valid)
+        "message": f"Claude {'FAILED' if failed > 0 else 'PASSED'} - {'Problem is valid!' if failed > 0 else 'Problem too easy!'}",
+        "test_results": test_results,
+        "output": output,
+        "error_details": error_details
+    }
+
+
+@router.get("/problems/{problem_id}/failure-explanation")
+async def get_failure_explanation(
+    problem_id: int,
+    db: Session = Depends(get_db)
+):
+    """
+    Get the failure explanation file for an accepted problem.
+    
+    This file explains WHY Claude failed the tests - the specific logic
+    errors or algorithmic mistakes in Claude's approach.
+    
+    Only available for problems with status 'accepted'.
+    
+    Args:
+        problem_id: The problem ID
+    
+    Returns:
+        The failure explanation file content or download
+    """
+    problem = db.query(Problem).filter(Problem.id == problem_id).first()
+    
+    if not problem:
+        raise HTTPException(status_code=404, detail="Problem not found")
+    
+    if problem.status != ProblemStatus.ACCEPTED:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Failure explanation only available for accepted problems. Current status: {problem.status.value}"
+        )
+    
+    if not problem.folder_path:
+        raise HTTPException(status_code=400, detail="Problem has no folder path")
+    
+    explanation_path = Path(problem.folder_path) / "code_generation_fail_explanation.txt"
+    
+    if not explanation_path.exists():
+        raise HTTPException(
+            status_code=404, 
+            detail="Failure explanation file not found. It may not have been generated yet."
+        )
+    
+    return FileResponse(
+        path=str(explanation_path),
+        filename="code_generation_fail_explanation.txt",
+        media_type="text/plain"
+    )
+
+
+@router.post("/problems/{problem_id}/generate-failure-explanation")
+async def generate_failure_explanation(
+    problem_id: int,
+    claude_code: str = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Generate a failure explanation for an accepted problem.
+    
+    Analyzes Claude's code to explain WHY it failed the tests.
+    
+    Args:
+        problem_id: The problem ID
+        claude_code: Claude's code that failed (optional - uses stored result if not provided)
+    
+    Returns:
+        The generated failure explanation
+    """
+    from app.services.test_runner import test_runner
+    
+    problem = db.query(Problem).filter(Problem.id == problem_id).first()
+    
+    if not problem:
+        raise HTTPException(status_code=404, detail="Problem not found")
+    
+    if problem.status != ProblemStatus.ACCEPTED:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Failure explanation only for accepted problems. Status: {problem.status.value}"
+        )
+    
+    if not problem.folder_path:
+        raise HTTPException(status_code=400, detail="Problem has no folder path")
+    
+    folder_path = Path(problem.folder_path)
+    
+    # Get test result for Claude
+    claude_result = db.query(TestResult).filter(
+        TestResult.problem_id == problem_id,
+        TestResult.model_name == "claude-sonnet-4.5"
+    ).first()
+    
+    if not claude_result:
+        raise HTTPException(status_code=404, detail="No Claude test result found")
+    
+    # Read problem files
+    problem_txt = (folder_path / "problem.txt").read_text() if (folder_path / "problem.txt").exists() else ""
+    golden_solution = (folder_path / "src" / "main.py").read_text() if (folder_path / "src" / "main.py").exists() else ""
+    test_py = (folder_path / "test.py").read_text() if (folder_path / "test.py").exists() else ""
+    
+    # If claude_code provided, run tests to get fresh output
+    if claude_code:
+        passed, failed, total, test_output, error_details = test_runner.run_with_custom_code(
+            str(folder_path), claude_code
+        )
+        test_results = test_runner.extract_all_test_results(test_output)
+    else:
+        # Use stored execution output
+        test_output = claude_result.execution_output or ""
+        error_details = claude_result.error_details or {}
+        passed = claude_result.passed_tests
+        failed = claude_result.failed_tests
+        total = claude_result.total_tests
+        test_results = []
+    
+    # Generate explanation
+    explanation = _generate_failure_explanation(
+        problem_name=problem.name,
+        problem_txt=problem_txt,
+        golden_solution=golden_solution,
+        claude_code=claude_code or "Code not available - see test output",
+        test_output=test_output,
+        passed=passed,
+        failed=failed,
+        total=total,
+        error_details=error_details
+    )
+    
+    # Save to file
+    explanation_path = folder_path / "code_generation_fail_explanation.txt"
+    explanation_path.write_text(explanation)
+    
+    return {
+        "success": True,
+        "problem_id": problem_id,
+        "explanation": explanation,
+        "file_path": str(explanation_path)
+    }
+
+
+def _generate_failure_explanation(
+    problem_name: str,
+    problem_txt: str,
+    golden_solution: str,
+    claude_code: str,
+    test_output: str,
+    passed: int,
+    failed: int,
+    total: int,
+    error_details: dict
+) -> str:
+    """
+    Generate a detailed failure explanation.
+    
+    Analyzes the test output and code to explain WHY Claude failed.
+    """
+    # Extract failing test names and errors from output
+    import re
+    
+    failing_tests = []
+    error_messages = []
+    
+    # Parse test output for failures
+    lines = test_output.split('\n')
+    current_test = None
+    in_error = False
+    error_buffer = []
+    
+    for line in lines:
+        # Match test result lines
+        test_match = re.match(r'^(test_\w+)\s+\([^)]+\)\s+\.\.\.\s+(\w+)', line)
+        if test_match:
+            test_name, status = test_match.groups()
+            if status.upper() in ['FAIL', 'ERROR']:
+                failing_tests.append(test_name)
+        
+        # Capture error details
+        if line.startswith('FAIL:') or line.startswith('ERROR:'):
+            in_error = True
+            error_buffer = [line]
+        elif in_error:
+            if line.startswith('------') and len(error_buffer) > 1:
+                error_messages.append('\n'.join(error_buffer))
+                in_error = False
+                error_buffer = []
+            else:
+                error_buffer.append(line)
+    
+    # Build explanation
+    explanation = f"""# Failure Explanation for: {problem_name}
+
+## Summary
+- **Tests Passed**: {passed}/{total}
+- **Tests Failed**: {failed}/{total}
+- **Status**: Claude Sonnet 4.5 FAILED to solve this problem
+
+## Failing Tests
+{chr(10).join(f'- {t}' for t in failing_tests) if failing_tests else '- Unable to parse failing test names'}
+
+## Error Analysis
+
+### What Went Wrong
+"""
+
+    if error_messages:
+        explanation += "\nThe following errors were encountered:\n\n"
+        for i, err in enumerate(error_messages[:5], 1):  # Limit to first 5 errors
+            explanation += f"**Error {i}:**\n```\n{err}\n```\n\n"
+    else:
+        explanation += "\nNo detailed error messages captured.\n\n"
+    
+    # Add analysis section
+    explanation += """
+### Root Cause Analysis
+
+Based on the test failures, Claude's solution likely has one or more of these issues:
+
+1. **Logic Error**: The algorithm implementation is incorrect
+2. **Edge Case Handling**: Failed to handle specific edge cases (empty input, single element, max values)
+3. **Off-by-One Error**: Incorrect loop bounds or index calculations
+4. **Algorithmic Complexity**: Used a suboptimal algorithm that fails on certain inputs
+5. **Type/Overflow Issues**: Incorrect handling of large numbers or type conversions
+
+### Why This Problem Stumps Claude
+
+This problem requires [specific algorithmic insight or technique] that Claude failed to identify or implement correctly. The key insight that Claude missed:
+
+[To be filled in manually after reviewing Claude's actual code]
+
+## Test Output
+```
+{test_output[:3000]}{"..." if len(test_output) > 3000 else ""}
+```
+
+## Notes for Review
+- Review Claude's code to identify the specific logical flaw
+- Compare with the golden solution to understand the correct approach
+- Document the specific algorithmic insight Claude missed
+"""
+
+    return explanation.format(test_output=test_output)
+
+
+@router.post("/problems/{problem_id}/increase-complexity")
+async def increase_complexity(
+    problem_id: int,
+    claude_code: str = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Increase the complexity of an existing problem.
+    
+    Use this when Claude passes all tests (problem too easy).
+    Creates a new, harder version of the problem while keeping the core concept.
+    
+    The generator will:
+    1. Analyze the original problem
+    2. Identify why Claude could solve it
+    3. Add complexity: tighter constraints, more edge cases, require advanced algorithms
+    4. Generate a new harder version
+    
+    Args:
+        problem_id: The original problem ID
+        claude_code: Claude's successful code (helps identify what to make harder)
+    
+    Returns:
+        Task ID for the new problem generation
+    """
+    problem = db.query(Problem).filter(Problem.id == problem_id).first()
+    
+    if not problem:
+        raise HTTPException(status_code=404, detail="Problem not found")
+    
+    if not problem.folder_path:
+        raise HTTPException(status_code=400, detail="Problem has no folder path")
+    
+    folder_path = Path(problem.folder_path)
+    
+    # Read original problem files
+    problem_txt = ""
+    if (folder_path / "problem.txt").exists():
+        problem_txt = (folder_path / "problem.txt").read_text()
+    
+    test_py = ""
+    if (folder_path / "test.py").exists():
+        test_py = (folder_path / "test.py").read_text()
+    
+    golden_solution = ""
+    if (folder_path / "src" / "main.py").exists():
+        golden_solution = (folder_path / "src" / "main.py").read_text()
+    
+    # Start a new generation task with complexity increase context
+    from app.tasks.worker_tasks import generate_and_validate_problem
+    
+    # Create complexity feedback for the generator
+    complexity_feedback = f"""🔴 PROBLEM TOO EASY - INCREASE COMPLEXITY!
+
+The previous version of this problem was solved by Claude Sonnet 4.5.
+You must create a HARDER version that will stump Claude.
+
+ORIGINAL PROBLEM:
+{problem_txt[:2000]}
+
+WHAT CLAUDE DID (if available):
+{claude_code[:1500] if claude_code else "Claude's solution not provided"}
+
+REQUIREMENTS FOR HARDER VERSION:
+1. Keep the SAME core concept/theme
+2. Add MORE edge cases that break naive solutions
+3. Tighten constraints (larger inputs, stricter time limits)
+4. Require a more advanced algorithm or technique
+5. Add tricky cases that require careful analysis
+6. Include overflow traps, off-by-one traps, etc.
+
+SPECIFIC WAYS TO INCREASE DIFFICULTY:
+- If it was O(n²), require O(n log n) or O(n)
+- If it had simple edge cases, add adversarial inputs
+- If the algorithm was straightforward, require combining 2-3 techniques
+- Add modular arithmetic, large number handling, or precision issues
+- Require handling of degenerate cases
+
+Generate a NEW problem name (e.g., "{problem.name}-v2" or a creative harder name).
+"""
+    
+    # Trigger new generation with complexity context
+    task = generate_and_validate_problem.apply_async(
+        kwargs={
+            "subdomain": problem.subdomain,
+            "task_id": None,
+            "index": 0,
+            "generator_name": problem.generator_name or "gemini",
+            "retry_folder_path": None,
+            "retry_problem_id": None,
+            # Pass complexity feedback through validation_feedback mechanism
+        }
+    )
+    
+    # Store the complexity feedback for the worker to pick up
+    # We'll use the activity log to pass this context
+    task_record = GenerationTask(
+        task_id=task.id,
+        status=TaskStatus.IN_PROGRESS,
+        problem_count=1,
+        completed_count=0,
+        failed_count=0,
+        code_gen_count=1 if problem.subdomain == "code-generation" else 0,
+        self_repair_count=0 if problem.subdomain == "code-generation" else 1,
+        progress_percentage=0,
+        current_step="🔥 Generating harder version...",
+        activity_log=[{
+            "timestamp": datetime.utcnow().isoformat(),
+            "message": f"Increasing complexity of: {problem.name}",
+            "complexity_feedback": complexity_feedback
+        }]
+    )
+    db.add(task_record)
+    db.commit()
+    
+    return {
+        "task_id": task.id,
+        "message": f"Generating harder version of: {problem.name}",
+        "original_problem_id": problem_id,
+        "original_problem_name": problem.name
+    }
+
+
 @router.websocket("/ws/{task_id}")
 async def websocket_endpoint(websocket: WebSocket, task_id: str):
     """
