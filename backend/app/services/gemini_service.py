@@ -219,11 +219,10 @@ CRITICAL: Verify your solution is CORRECT before submitting.
         # Ensure test file has proper imports
         test_py = self._ensure_test_imports(test_py, entry_point)
         
-        # Ensure all required fields are present
-        if 'difficulty' not in metadata:
-            metadata['difficulty'] = 'Hard'
-        if 'subdomain' not in metadata:
-            metadata['subdomain'] = 'code-generation'
+        # Ensure all required fields are present and CORRECT
+        # IMPORTANT: subdomain must be "code-generation", NOT the problem category!
+        metadata['difficulty'] = 'Hard'
+        metadata['subdomain'] = 'code-generation'  # Always override - LLM often puts category here
         if 'dependencies' not in metadata:
             metadata['dependencies'] = {}
         
@@ -434,11 +433,10 @@ Your correct solution MUST be perfect - this is non-negotiable."""
         # Ensure test file has proper imports
         test_py = self._ensure_test_imports(test_py, entry_point)
         
-        # Ensure all required fields are present
-        if 'difficulty' not in metadata:
-            metadata['difficulty'] = 'Hard'
-        if 'subdomain' not in metadata:
-            metadata['subdomain'] = 'self-repair'
+        # Ensure all required fields are present and CORRECT
+        # IMPORTANT: subdomain must be "self-repair", NOT the problem category!
+        metadata['difficulty'] = 'Hard'
+        metadata['subdomain'] = 'self-repair'  # Always override - LLM often puts category here
         if 'dependencies' not in metadata:
             metadata['dependencies'] = {}
         

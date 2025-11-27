@@ -62,9 +62,11 @@ class ClaudeService:
             metadata = {
                 "name": problem_name,
                 "difficulty": "Hard",
+                "subdomain": "code-generation",  # MUST be code-generation, not category
                 "generator": "claude",
                 "model": self.model,
-                "entry_point": parsed["entry_point"]
+                "entry_point": parsed["entry_point"],
+                "dependencies": {}
             }
             
             return (problem_name, problem_txt, main_py, test_py, metadata)
@@ -103,9 +105,11 @@ class ClaudeService:
             metadata = {
                 "name": problem_name,
                 "difficulty": "Hard",
+                "subdomain": "self-repair",  # MUST be self-repair, not category
                 "generator": "claude",
                 "model": self.model,
-                "entry_point": parsed["entry_point"]
+                "entry_point": parsed["entry_point"],
+                "dependencies": {}
             }
             
             return (problem_name, problem_txt, buggy_py, error_txt, main_py, test_py, metadata)

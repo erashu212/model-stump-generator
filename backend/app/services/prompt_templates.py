@@ -51,10 +51,40 @@ def get_code_generation_prompt(validation_feedback: str = "") -> str:
 CATEGORY: {selected_category}
 THEME: {selected_theme}
 
-=== WRITE LIKE A HUMAN ===
-- Concise, direct language (not verbose AI-style)
-- Creative problem name related to theme
-- No fluff or over-explanation
+=== CRITICAL: HUMAN-LIKE CODE ===
+
+Your code and comments MUST look human-written, NOT AI-generated:
+
+❌ BAD (AI-style verbose comments):
+```python
+def test_example1(self):
+    # 7 passengers to go 0->2
+    # Direct route: capacity 10, cost 10 -> can take all 7 for cost 70
+    # But 0->1->2: only 5 capacity at cost 2+? wait no 1->2 doesn't exist
+    # Route 0->1 cap 5 cost 2, route 0->2 cap 10 cost 10
+    # Best: send 5 via 0->1... but 1->2 doesn't exist, so must use direct
+    # Actually only 0->2 direct works, so 7*10=70... but answer is 65
+    self.assertEqual(solve(...), 65)
+```
+
+✅ GOOD (human-style minimal comments):
+```python
+def test_basic(self):
+    self.assertEqual(solve(n=7, routes=[[0,1,5,2],[0,2,10,10]]), 65)
+
+def test_single_route(self):
+    self.assertEqual(solve(n=3, routes=[[0,1,5,1]]), 3)
+
+def test_no_path(self):
+    self.assertEqual(solve(n=5, routes=[]), -1)
+```
+
+COMMENT RULES:
+- NO "thinking out loud" comments
+- NO explaining what the test does (the test name says it)
+- NO multi-line reasoning comments
+- At most 1 short comment per test if truly needed
+- Solution code: brief algorithm comments only, not step-by-step
 
 === GENERATE THESE SECTIONS ===
 
@@ -81,7 +111,7 @@ def solve(*, param1: Type1, param2: Type2) -> ReturnType:
 SOLUTION:
 ```python
 def solve(*, param1: Type1, param2: Type2) -> ReturnType:
-    # Complete working solution
+    # Brief algorithm description (1-2 lines max)
     pass
 ```
 
@@ -91,10 +121,16 @@ import unittest
 from src.main import solve
 
 class TestSolution(unittest.TestCase):
-    def test_1(self):
+    def test_basic(self):
         self.assertEqual(solve(...), ...)
     
-    # 10+ test methods total
+    def test_edge_empty(self):
+        self.assertEqual(solve(...), ...)
+    
+    def test_large(self):
+        self.assertEqual(solve(...), ...)
+    
+    # 10+ test methods, minimal or no comments
 
 if __name__ == "__main__":
     unittest.main()
@@ -105,34 +141,15 @@ METADATA:
 {{"name": "problem-name", "difficulty": "Hard", "entry_point": "solve", "subdomain": "code-generation", "dependencies": {{}}}}
 ```
 
-=== EXACT FORMAT FOR problem.txt ===
-
-The PROBLEM_STATEMENT section must follow this EXACT structure:
-
-```
-You are an expert Python programmer. You will be given a question (problem specification) and will generate a correct Python program that matches the specification and passes all tests. You will NOT return anything except for the program. Do not use the internet or any tools. Only use standard python library imports if needed, and include them above the solve function definition.
-
-Write a Python solution within `solve` that returns <what it returns>
-
-Question:
-<problem description>
-
-Format:
-```python
-def solve(*, <named_args>) -> <ReturnType>:
-    # TODO
-```
-
-<example test cases as assert statements>
-```
-
 === REQUIREMENTS ===
-1. STUMP Claude Sonnet 4.5 (competition-level)
+1. STUMP Claude Sonnet 4.5 (competition-level difficulty)
 2. Named parameters ONLY: def solve(*, x: int, arr: List[int]) -> int
 3. Only 2-3 example asserts in problem.txt
-4. 10+ tests in test.py
+4. 10+ tests in test.py with MINIMAL comments
 5. NO print, NO if __name__ in solution
-6. ORIGINAL problem, human-like writing"""
+6. Solution comments: brief algorithm only, no step-by-step
+7. Test comments: almost none, test name should be descriptive enough
+8. ORIGINAL problem, human-like writing throughout"""
     
     return prompt
 
@@ -175,6 +192,13 @@ def get_self_repair_prompt(validation_feedback: str = "") -> str:
 CATEGORY: {selected_category}
 THEME: {selected_theme}
 
+=== CRITICAL: HUMAN-LIKE CODE ===
+
+NO verbose AI-style comments. Keep comments minimal:
+- Test methods: no comments, descriptive names only
+- Solution: 1-2 line algorithm comment max
+- No "thinking out loud" or reasoning comments
+
 === GENERATE THESE SECTIONS ===
 
 PROBLEM_NAME: creative-name
@@ -200,7 +224,7 @@ def solve(*, param: Type) -> ReturnType:
 BUGGY_CODE:
 ```python
 def solve(*, param: Type) -> ReturnType:
-    # Subtle logic bug
+    # Subtle logic bug - no verbose comments
     pass
 ```
 
@@ -213,7 +237,7 @@ Expected: <correct>
 SOLUTION:
 ```python
 def solve(*, param: Type) -> ReturnType:
-    # Fixed version
+    # Brief algorithm note
     pass
 ```
 
@@ -226,7 +250,7 @@ class TestSolution(unittest.TestCase):
     def test_bug_case(self):
         self.assertEqual(solve(...), ...)
     
-    # 5-10 tests
+    # 5-10 tests, no comments
 
 if __name__ == "__main__":
     unittest.main()
@@ -242,7 +266,7 @@ METADATA:
 2. Named params: def solve(*, x: int) -> int
 3. 2-3 examples in problem.txt, 5-10 in test.py
 4. NO print, NO if __name__
-5. Human-like writing"""
+5. MINIMAL comments - human-like code"""
     
     return prompt
 
@@ -278,5 +302,5 @@ CODE:
 FAILURES:
 {test_output}
 
-Return ONLY fixed Python code. No explanations.
+Return ONLY fixed Python code. No explanations. Minimal comments.
 def solve(*, param: type) -> type - no print, no if __name__."""

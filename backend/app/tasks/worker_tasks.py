@@ -463,10 +463,16 @@ def generate_and_validate_problem(
         db.commit()
         
         # Step 4: Now test with Claude Sonnet 4.5 (solving from scratch)
-        logger.info(f"🤖 Testing with Claude Sonnet 4.5 validator")
-        print(f"🤖 Testing with Claude Sonnet 4.5 validator", flush=True)
-        update_task_progress(task_id, 80, "🤖 Testing with Claude Sonnet 4.5...", 
-                           f"Sending problem to Claude to solve from scratch")
+        # IMPORTANT: Use the VALIDATOR model (Sonnet), not the GENERATOR model (Opus)
+        # The validator model should match what the GitHub pipeline uses
+        validator_model = settings.get_validator_models()[0] if settings.get_validator_models() else "claude-sonnet-4-20250514"
+        
+        logger.info(f"🤖 Testing with {validator_model} validator")
+        print(f"🤖 Testing with {validator_model} validator", flush=True)
+        update_task_progress(task_id, 80, f"🤖 Testing with {validator_model}...", 
+                           f"Sending problem to Claude Sonnet to solve from scratch")
+        
+        claude_solution = ""  # Initialize for saving later
         
         try:
             from app.services.claude_service import ClaudeService
@@ -474,29 +480,38 @@ def generate_and_validate_problem(
             import shutil
             import subprocess
             
-            # Read problem.txt
+            # Read problem.txt - this is what the pipeline sends to Claude
             problem_txt_path = Path(folder_path) / "problem.txt"
             problem_description = problem_txt_path.read_text(encoding='utf-8')
             
-            # Ask Claude to solve it
-            claude_solver = ClaudeService(model=settings.claude_model)
+            # Ask Claude Sonnet to solve it
+            # NOTE: The pipeline likely just sends problem.txt as-is without extra instructions
+            # because problem.txt already contains "You are an expert Python programmer..."
+            claude_solver = ClaudeService(model=validator_model)
             response = claude_solver.client.messages.create(
-                model=claude_solver.model,
+                model=validator_model,
                 max_tokens=4096,
-                temperature=0.3,
+                temperature=0,  # Use 0 for deterministic output like pipeline
                 messages=[{
                     "role": "user",
-                    "content": f"{problem_description}\n\nProvide ONLY the Python code for the solve function. No explanations."
+                    "content": problem_description  # Just the problem, no extra instructions
                 }]
             )
             
             claude_solution = response.content[0].text
+            logger.info(f"📝 Claude's response length: {len(claude_solution)} chars")
+            print(f"📝 Claude's response length: {len(claude_solution)} chars", flush=True)
             
             # Extract code from markdown if present
             import re
             code_match = re.search(r'```python\n(.*?)\n```', claude_solution, re.DOTALL)
             if code_match:
                 claude_solution = code_match.group(1)
+            else:
+                # Try without newline after ```python
+                code_match = re.search(r'```python(.*?)```', claude_solution, re.DOTALL)
+                if code_match:
+                    claude_solution = code_match.group(1).strip()
             
             # Test Claude's solution
             with tempfile.TemporaryDirectory() as tmpdir:
@@ -513,9 +528,9 @@ def generate_and_validate_problem(
                 (src_dir / "__init__.py").write_text("", encoding='utf-8')
                 (src_dir / "main.py").write_text(claude_solution, encoding='utf-8')
                 
-                # Run tests
+                # Run tests with verbose output
                 result = subprocess.run(
-                    ["python", "-m", "unittest", "test.py"],
+                    ["python", "-m", "unittest", "test.py", "-v"],
                     cwd=test_dir,
                     capture_output=True,
                     text=True,
@@ -525,24 +540,44 @@ def generate_and_validate_problem(
                 claude_output = result.stdout + result.stderr
                 claude_passed, claude_failed, claude_total = test_runner._parse_test_output(claude_output)
                 
-                claude_error_details = {}
+                logger.info(f"📊 Claude results: {claude_passed}/{claude_total} passed, {claude_failed} failed")
+                print(f"📊 Claude results: {claude_passed}/{claude_total} passed, {claude_failed} failed", flush=True)
+                
+                claude_error_details = {
+                    "claude_code": claude_solution[:2000],  # Save Claude's code for debugging
+                }
                 if claude_failed > 0:
                     error_text = test_runner._extract_error_details(claude_output)
-                    claude_error_details = {
-                        "errors": error_text.split("\n") if error_text else [],
-                        "full_output": claude_output
-                    }
+                    claude_error_details["errors"] = error_text.split("\n") if error_text else []
+                    claude_error_details["full_output"] = claude_output
                 
         except Exception as e:
             # If Claude validation fails, accept the problem anyway (it's likely hard)
+            logger.error(f"❌ Claude validation error: {e}")
+            print(f"❌ Claude validation error: {e}", flush=True)
             claude_passed = 0
             claude_failed = total
             claude_total = total
-            claude_output = f"Error testing with Claude: {str(e)}"
-            claude_error_details = {"error": str(e)}
+            claude_output = f"Error testing with Claude: {str(e)}\n\nClaude's code:\n{claude_solution[:1000]}"
+            claude_error_details = {"error": str(e), "claude_code": claude_solution[:2000]}
         
         update_task_progress(task_id, 95, "📊 Evaluating results...", 
                            f"Claude: {claude_passed}/{claude_total} passed")
+        
+        # Save Claude's generated code to a file for debugging/comparison
+        try:
+            model_outputs_dir = Path(folder_path) / "model-outputs" / "claude-sonnet-4-5"
+            model_outputs_dir.mkdir(parents=True, exist_ok=True)
+            
+            # Save the code Claude generated
+            code_gen_path = model_outputs_dir / "code_generation.txt"
+            code_gen_path.write_text(claude_solution, encoding='utf-8')
+            
+            logger.info(f"💾 Saved Claude's code to {code_gen_path}")
+            print(f"💾 Saved Claude's code to {code_gen_path}", flush=True)
+        except Exception as e:
+            logger.warning(f"⚠️ Could not save Claude's code: {e}")
+            print(f"⚠️ Could not save Claude's code: {e}", flush=True)
         
         # Save Claude's test results
         test_result_claude = TestResult(
