@@ -22,6 +22,9 @@ function Dashboard() {
   const [verifyResult, setVerifyResult] = useState(null);
   const [verifying, setVerifying] = useState(false);
   
+  // Failure Explanation state
+  const [generatingExplanation, setGeneratingExplanation] = useState(false);
+  
   const [formData, setFormData] = useState({
     problemCount: 3,
     codeGenRatio: 1,
@@ -477,23 +480,47 @@ function Dashboard() {
                             {selectedProblem?.status === 'accepted' && (
                               <button
                                 onClick={async () => {
+                                  if (generatingExplanation) return;
+                                  
+                                  setGeneratingExplanation(true);
                                   try {
-                                    // First try to generate/update the explanation
-                                    await generateFailureExplanation(selectedProblem.id);
-                                    // Then download it
-                                    window.open(getFailureExplanation(selectedProblem.id), '_blank');
+                                    // Generate the explanation using LLM
+                                    const result = await generateFailureExplanation(selectedProblem.id);
+                                    
+                                    // Create a blob and trigger download with proper filename
+                                    const blob = new Blob([result.explanation], { type: 'text/plain' });
+                                    const url = window.URL.createObjectURL(blob);
+                                    const a = document.createElement('a');
+                                    a.href = url;
+                                    a.download = 'code_generation_fail_explanation.txt';
+                                    document.body.appendChild(a);
+                                    a.click();
+                                    window.URL.revokeObjectURL(url);
+                                    document.body.removeChild(a);
                                   } catch (err) {
-                                    // If generation fails, try direct download anyway
-                                    window.open(getFailureExplanation(selectedProblem.id), '_blank');
+                                    console.error('Failed to generate explanation:', err);
+                                    alert('Failed to generate failure explanation: ' + (err.response?.data?.detail || err.message));
+                                  } finally {
+                                    setGeneratingExplanation(false);
                                   }
                                 }}
-                                className="px-4 py-2 bg-amber-500/80 hover:bg-amber-500 text-white rounded-lg font-semibold transition-all flex items-center gap-2 border border-amber-400/50 backdrop-blur"
+                                disabled={generatingExplanation}
+                                className={`px-4 py-2 ${generatingExplanation ? 'bg-amber-400/60' : 'bg-amber-500/80 hover:bg-amber-500'} text-white rounded-lg font-semibold transition-all flex items-center gap-2 border border-amber-400/50 backdrop-blur disabled:cursor-wait`}
                                 title="Generate and download failure explanation (why Claude failed)"
                               >
-                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                </svg>
-                                Failure Explanation
+                                {generatingExplanation ? (
+                                  <>
+                                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                                    Generating...
+                                  </>
+                                ) : (
+                                  <>
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    Failure Explanation
+                                  </>
+                                )}
                               </button>
                             )}
                             <a
