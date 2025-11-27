@@ -426,12 +426,15 @@ function Dashboard() {
                       {/* Show verify button for accepted/rejected problems */}
                       {(problem.status === 'accepted' || problem.status === 'rejected') && (
                         <button
-                          onClick={(e) => {
+                          onClick={async (e) => {
                             e.stopPropagation();
-                            handleProblemClick(problem);
-                            setTimeout(() => setActiveTab('verify'), 100);
+                            e.preventDefault();
+                            await handleViewProblem(problem.id);
+                            setActiveTab('verify');
+                            setVerifyResult(null);
+                            setVerifyCode('');
                           }}
-                          className="px-3 py-1 bg-purple-500 hover:bg-purple-600 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1"
+                          className="px-3 py-1 bg-purple-500 hover:bg-purple-600 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1 relative z-10"
                           title="Verify external response"
                         >
                           🔬 Verify
