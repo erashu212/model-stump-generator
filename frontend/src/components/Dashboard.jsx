@@ -423,6 +423,20 @@ function Dashboard() {
                           🔄 Retry
                         </button>
                       )}
+                      {/* Show verify button for accepted/rejected problems */}
+                      {(problem.status === 'accepted' || problem.status === 'rejected') && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleProblemClick(problem);
+                            setTimeout(() => setActiveTab('verify'), 100);
+                          }}
+                          className="px-3 py-1 bg-purple-500 hover:bg-purple-600 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1"
+                          title="Verify external response"
+                        >
+                          🔬 Verify
+                        </button>
+                      )}
                       <span className="text-blue-600 font-medium group-hover:underline">View Files →</span>
                     </div>
                   </div>
