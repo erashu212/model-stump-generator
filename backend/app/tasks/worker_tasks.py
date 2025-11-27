@@ -28,104 +28,95 @@ def _generate_failure_explanation_file(
     error_details: dict
 ) -> None:
     """
-    Generate the code_generation_fail_explanation.txt file.
+    Generate the code_generation_fail_explanation.txt file using LLM.
     
-    This file explains WHY Claude failed the tests.
+    This file explains WHY Claude failed the tests in a human-like way.
     """
-    # Extract failing test names and errors from output
-    failing_tests = []
-    error_messages = []
-    
-    lines = test_output.split('\n') if test_output else []
-    current_test = None
-    in_error = False
-    error_buffer = []
-    
-    for line in lines:
-        # Match test result lines
-        test_match = re.match(r'^(test_\w+)\s+\([^)]+\)\s+\.\.\.\s+(\w+)', line)
-        if test_match:
-            test_name, status = test_match.groups()
-            if status.upper() in ['FAIL', 'ERROR']:
-                failing_tests.append(test_name)
+    # Try to use Gemini to generate a detailed explanation
+    try:
+        from app.services.gemini_service import GeminiService
+        gemini = GeminiService()
         
-        # Capture error details
-        if line.startswith('FAIL:') or line.startswith('ERROR:'):
-            in_error = True
-            error_buffer = [line]
-        elif in_error:
-            if line.startswith('------') and len(error_buffer) > 1:
-                error_messages.append('\n'.join(error_buffer))
-                in_error = False
-                error_buffer = []
-            else:
-                error_buffer.append(line)
-    
-    # Build explanation
-    explanation = f"""# Failure Explanation for: {problem_name}
+        # Extract key error info
+        error_snippet = ""
+        if error_details and isinstance(error_details, dict):
+            errors = error_details.get('errors', [])
+            if errors:
+                error_snippet = '\n'.join(errors[:10])
+        
+        if not error_snippet and test_output:
+            # Extract failure lines from test output
+            lines = test_output.split('\n')
+            fail_lines = [l for l in lines if 'FAIL' in l or 'Error' in l or 'AssertionError' in l]
+            error_snippet = '\n'.join(fail_lines[:15])
+        
+        prompt = f"""You are writing a failure explanation for a coding problem submission.
 
-## Summary
-- **Tests Passed**: {passed}/{total}
-- **Tests Failed**: {failed}/{total}
-- **Status**: Claude Sonnet 4.5 FAILED to solve this problem
+Claude Sonnet 4.5 attempted to solve this problem but FAILED {failed} out of {total} tests.
 
-## Failing Tests
-"""
-    
-    if failing_tests:
-        for t in failing_tests:
-            explanation += f"- {t}\n"
-    else:
-        explanation += "- Unable to parse failing test names from output\n"
-    
-    explanation += """
-## Error Analysis
+PROBLEM:
+{problem_txt[:2000]}
 
-### What Went Wrong
-"""
+TEST FAILURES:
+{error_snippet[:1500] if error_snippet else test_output[:1500]}
 
-    if error_messages:
-        explanation += "\nThe following errors were encountered:\n\n"
-        for i, err in enumerate(error_messages[:5], 1):
-            explanation += f"**Error {i}:**\n```\n{err[:500]}\n```\n\n"
-    else:
-        explanation += "\nNo detailed error messages captured from test output.\n\n"
-    
-    explanation += """
-### Root Cause Analysis
+Write a professional, human-written failure explanation. Be specific and technical.
+Do NOT use generic phrases. Analyze the actual errors shown above.
 
-Based on the test failures, Claude's solution likely has one or more of these issues:
+Format your response EXACTLY like this (no markdown headers, just plain text):
 
-1. **Logic Error**: The algorithm implementation is incorrect
-2. **Edge Case Handling**: Failed to handle specific edge cases (empty input, single element, max values)
-3. **Off-by-One Error**: Incorrect loop bounds or index calculations
-4. **Algorithmic Complexity**: Used a suboptimal algorithm that fails on certain inputs
-5. **Type/Overflow Issues**: Incorrect handling of large numbers or type conversions
+---
+The model failed to correctly solve "{problem_name}".
 
-### Why This Problem Stumps Claude
+Test Results: {passed} passed, {failed} failed out of {total} total tests.
 
-This problem requires a specific algorithmic insight or technique that Claude failed to identify or implement correctly.
+Failure Analysis:
+[Explain specifically what went wrong based on the test failures. Be concrete - mention specific test cases if visible, actual vs expected values, etc.]
 
-**Key insight that Claude likely missed:**
-[To be filled in after reviewing Claude's actual code from the pipeline]
+Root Cause:
+[Identify the likely algorithmic or logical flaw. Was it an edge case? Wrong algorithm choice? Off-by-one error? Be specific based on the error messages.]
 
-## Test Output
-```
-"""
-    # Add test output (truncated if too long)
-    output_preview = test_output[:3000] if test_output else "No test output captured"
-    if len(test_output or "") > 3000:
-        output_preview += "\n... [truncated] ..."
-    explanation += output_preview
-    
-    explanation += """
-```
+Why This Problem Is Challenging:
+[Explain what makes this problem hard. What insight or technique is required that the model missed?]
 
-## Notes for Submission
-- Review Claude's code from the pipeline to identify the specific logical flaw
-- Compare with the golden solution to understand the correct approach
-- Document the specific algorithmic insight Claude missed in the section above
-- This file is NOT included in the export ZIP - download separately
+Key Insight Missed:
+[One or two sentences about the critical insight needed to solve this correctly.]
+---
+
+Write naturally like a human engineer would. Be concise but thorough."""
+
+        response = gemini.model.generate_content(prompt)
+        explanation = response.text.strip()
+        
+        # Clean up the response
+        if explanation.startswith('---'):
+            explanation = explanation[3:]
+        if explanation.endswith('---'):
+            explanation = explanation[:-3]
+        explanation = explanation.strip()
+        
+    except Exception as e:
+        # Fallback to basic template if LLM fails
+        print(f"LLM explanation generation failed: {e}", flush=True)
+        explanation = f"""The model failed to correctly solve "{problem_name}".
+
+Test Results: {passed} passed, {failed} failed out of {total} total tests.
+
+Failure Analysis:
+The model's solution did not handle all test cases correctly. Based on the test output, the implementation contains logical errors that cause incorrect results for certain inputs.
+
+Root Cause:
+Unable to automatically determine the exact root cause. Manual review of the model's code against the golden solution is required to identify the specific flaw.
+
+Why This Problem Is Challenging:
+This problem requires careful algorithmic thinking and attention to edge cases. The model likely used a naive approach that fails on specific input patterns.
+
+Key Insight Missed:
+Review the golden solution to identify the key algorithmic insight that the model failed to implement.
+
+---
+Test Output Preview:
+{test_output[:2000] if test_output else 'No test output available'}
 """
 
     # Write to file
