@@ -1,5 +1,6 @@
 """Celery worker tasks"""
 import traceback
+import re
 from typing import Dict, Any
 from celery import group
 from datetime import datetime
@@ -13,6 +14,123 @@ from app.services.problem_validator import problem_validator
 from app.database import SessionLocal
 from app.models import Problem, TestResult, GenerationTask, ProblemStatus, TaskStatus
 from app.config import settings
+
+
+def _generate_failure_explanation_file(
+    folder_path: str,
+    problem_name: str,
+    problem_txt: str,
+    claude_code: str,
+    test_output: str,
+    passed: int,
+    failed: int,
+    total: int,
+    error_details: dict
+) -> None:
+    """
+    Generate the code_generation_fail_explanation.txt file.
+    
+    This file explains WHY Claude failed the tests.
+    """
+    # Extract failing test names and errors from output
+    failing_tests = []
+    error_messages = []
+    
+    lines = test_output.split('\n') if test_output else []
+    current_test = None
+    in_error = False
+    error_buffer = []
+    
+    for line in lines:
+        # Match test result lines
+        test_match = re.match(r'^(test_\w+)\s+\([^)]+\)\s+\.\.\.\s+(\w+)', line)
+        if test_match:
+            test_name, status = test_match.groups()
+            if status.upper() in ['FAIL', 'ERROR']:
+                failing_tests.append(test_name)
+        
+        # Capture error details
+        if line.startswith('FAIL:') or line.startswith('ERROR:'):
+            in_error = True
+            error_buffer = [line]
+        elif in_error:
+            if line.startswith('------') and len(error_buffer) > 1:
+                error_messages.append('\n'.join(error_buffer))
+                in_error = False
+                error_buffer = []
+            else:
+                error_buffer.append(line)
+    
+    # Build explanation
+    explanation = f"""# Failure Explanation for: {problem_name}
+
+## Summary
+- **Tests Passed**: {passed}/{total}
+- **Tests Failed**: {failed}/{total}
+- **Status**: Claude Sonnet 4.5 FAILED to solve this problem
+
+## Failing Tests
+"""
+    
+    if failing_tests:
+        for t in failing_tests:
+            explanation += f"- {t}\n"
+    else:
+        explanation += "- Unable to parse failing test names from output\n"
+    
+    explanation += """
+## Error Analysis
+
+### What Went Wrong
+"""
+
+    if error_messages:
+        explanation += "\nThe following errors were encountered:\n\n"
+        for i, err in enumerate(error_messages[:5], 1):
+            explanation += f"**Error {i}:**\n```\n{err[:500]}\n```\n\n"
+    else:
+        explanation += "\nNo detailed error messages captured from test output.\n\n"
+    
+    explanation += """
+### Root Cause Analysis
+
+Based on the test failures, Claude's solution likely has one or more of these issues:
+
+1. **Logic Error**: The algorithm implementation is incorrect
+2. **Edge Case Handling**: Failed to handle specific edge cases (empty input, single element, max values)
+3. **Off-by-One Error**: Incorrect loop bounds or index calculations
+4. **Algorithmic Complexity**: Used a suboptimal algorithm that fails on certain inputs
+5. **Type/Overflow Issues**: Incorrect handling of large numbers or type conversions
+
+### Why This Problem Stumps Claude
+
+This problem requires a specific algorithmic insight or technique that Claude failed to identify or implement correctly.
+
+**Key insight that Claude likely missed:**
+[To be filled in after reviewing Claude's actual code from the pipeline]
+
+## Test Output
+```
+"""
+    # Add test output (truncated if too long)
+    output_preview = test_output[:3000] if test_output else "No test output captured"
+    if len(test_output or "") > 3000:
+        output_preview += "\n... [truncated] ..."
+    explanation += output_preview
+    
+    explanation += """
+```
+
+## Notes for Submission
+- Review Claude's code from the pipeline to identify the specific logical flaw
+- Compare with the golden solution to understand the correct approach
+- Document the specific algorithmic insight Claude missed in the section above
+- This file is NOT included in the export ZIP - download separately
+"""
+
+    # Write to file
+    explanation_path = Path(folder_path) / "code_generation_fail_explanation.txt"
+    explanation_path.write_text(explanation)
 
 
 def update_task_progress(task_id: str, progress: int, step: str, log_message: str = None):
@@ -451,6 +569,27 @@ def generate_and_validate_problem(
         if claude_failed >= 1:
             # Claude failed at least 1 test - problem is challenging enough!
             problem.status = ProblemStatus.ACCEPTED
+            
+            # Generate failure explanation for accepted problems
+            update_task_progress(task_id, 95, "📝 Generating failure explanation...", 
+                               "Documenting why Claude failed")
+            try:
+                _generate_failure_explanation_file(
+                    folder_path=folder_path,
+                    problem_name=problem_name,
+                    problem_txt=problem_txt,
+                    claude_code=claude_code if 'claude_code' in dir() else "Code not captured",
+                    test_output=claude_output,
+                    passed=claude_passed,
+                    failed=claude_failed,
+                    total=claude_total,
+                    error_details=claude_error_details
+                )
+                logger.info(f"✅ Generated failure explanation for {problem_name}")
+                print(f"✅ Generated failure explanation for {problem_name}", flush=True)
+            except Exception as fe:
+                logger.warning(f"⚠️ Could not generate failure explanation: {fe}")
+                print(f"⚠️ Could not generate failure explanation: {fe}", flush=True)
         else:
             # Claude passed all tests - problem is too easy
             problem.status = ProblemStatus.REJECTED
