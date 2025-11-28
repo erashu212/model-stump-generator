@@ -21,8 +21,16 @@ function Dashboard() {
     hasNext: false,
     hasPrev: false,
   });
-  const [generating, setGenerating] = useState(false);
-  const [activeTask, setActiveTask] = useState(null);
+  const [generating, setGenerating] = useState(() => {
+    // Check if there's a saved active task on load
+    const savedTask = localStorage.getItem('activeTask');
+    return !!savedTask;
+  });
+  const [activeTask, setActiveTask] = useState(() => {
+    // Restore active task from localStorage
+    const savedTask = localStorage.getItem('activeTask');
+    return savedTask || null;
+  });
   const [selectedProblem, setSelectedProblem] = useState(null);
   const [fileContents, setFileContents] = useState({});
   const [problemFiles, setProblemFiles] = useState([]);
@@ -59,6 +67,44 @@ function Dashboard() {
   useEffect(() => {
     localStorage.setItem('theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
+
+  // Save/clear active task in localStorage
+  useEffect(() => {
+    if (activeTask) {
+      localStorage.setItem('activeTask', activeTask);
+    } else {
+      localStorage.removeItem('activeTask');
+    }
+  }, [activeTask]);
+
+  // Check if saved task is still running on mount
+  useEffect(() => {
+    const checkSavedTask = async () => {
+      const savedTask = localStorage.getItem('activeTask');
+      if (savedTask) {
+        try {
+          const status = await getTaskStatus(savedTask);
+          if (status.status === 'completed' || status.status === 'failed') {
+            // Task is done, clear it
+            setActiveTask(null);
+            setGenerating(false);
+            localStorage.removeItem('activeTask');
+          } else {
+            // Task is still running, keep monitoring
+            setActiveTask(savedTask);
+            setGenerating(true);
+          }
+        } catch (err) {
+          // Task not found or error, clear it
+          console.error('Saved task not found:', err);
+          setActiveTask(null);
+          setGenerating(false);
+          localStorage.removeItem('activeTask');
+        }
+      }
+    };
+    checkSavedTask();
+  }, []);
 
   // Initial load
   useEffect(() => {
@@ -491,26 +537,25 @@ function Dashboard() {
           </div>
         </header>
 
-        {/* Progress Tracker */}
+        {/* Progress Tracker - Compact Banner */}
         {generating && activeTask && (
-          <div className="px-6 pt-4">
-            <div className={`${darkMode ? 'bg-slate-800/90 backdrop-blur-sm' : 'bg-white'} border ${theme.border} rounded-xl p-6 shadow-lg`}>
-              <ProgressTracker 
-                taskId={activeTask} 
-                onComplete={() => {
-                  setGenerating(false);
-                  setActiveTask(null);
-                  loadProblems();
-                  loadStats();
-                }}
-                darkMode={darkMode}
-              />
-            </div>
+          <div className={`mx-6 mt-4 ${darkMode ? 'bg-gradient-to-r from-slate-800 to-slate-700' : 'bg-gradient-to-r from-blue-50 to-indigo-50'} border ${theme.border} rounded-xl overflow-hidden shadow-lg`}>
+            <ProgressTracker 
+              taskId={activeTask} 
+              onComplete={() => {
+                setGenerating(false);
+                setActiveTask(null);
+                loadProblems();
+                loadStats();
+              }}
+              darkMode={darkMode}
+              compact={true}
+            />
           </div>
         )}
 
         {/* Filters */}
-        <div className={`px-6 ${generating && activeTask ? 'pt-4' : 'py-4'}`}>
+        <div className="px-6 py-4">
           <div className={`${theme.bgCard} border ${theme.border} rounded-xl p-4 shadow-sm`}>
             <div className="flex flex-wrap gap-4 items-center">
               {/* Search */}
