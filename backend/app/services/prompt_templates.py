@@ -17,22 +17,23 @@ def get_code_generation_prompt(validation_feedback: str = "") -> str:
     
     import random
     
+    # HARD categories that stump Claude - Codeforces 1800+ level
     categories = [
-        "String Manipulation",
-        "Dynamic Programming", 
-        "Tree/Graph Algorithms",
-        "Array/Sequence",
-        "Math/Number Theory",
-        "Combinatorics",
-        "Bit Manipulation",
-        "Stack/Queue",
-        "Heap/Priority Queue",
-        "Greedy Algorithms",
-        "Binary Search",
-        "Segment Tree/BIT",
-        "Union Find",
-        "Geometry",
-        "Game Theory",
+        "DP on Trees with Rerooting",
+        "Segment Tree with Lazy Propagation",
+        "Convex Hull Trick / Li Chao Tree",
+        "Heavy-Light Decomposition",
+        "Centroid Decomposition",
+        "Suffix Array / Suffix Automaton",
+        "Min-Cost Max-Flow",
+        "Sprague-Grundy Game Theory",
+        "Inclusion-Exclusion with Möbius",
+        "DP with Bitmask + Optimization",
+        "2-SAT with Implication Graph",
+        "Persistent Data Structures",
+        "Mo's Algorithm with Updates",
+        "Aho-Corasick + DP",
+        "Treap / Splay Tree Operations",
     ]
     selected_category = random.choice(categories)
     
@@ -142,14 +143,46 @@ METADATA:
 ```
 
 === REQUIREMENTS ===
-1. STUMP Claude Sonnet 4.5 (competition-level difficulty)
-2. Named parameters ONLY: def solve(*, x: int, arr: List[int]) -> int
-3. Only 2-3 example asserts in problem.txt
-4. 10+ tests in test.py with MINIMAL comments
-5. NO print, NO if __name__ in solution
-6. Solution comments: brief algorithm only, no step-by-step
-7. Test comments: almost none, test name should be descriptive enough
-8. ORIGINAL problem, human-like writing throughout"""
+1. Named parameters ONLY: def solve(*, x: int, arr: List[int]) -> int
+2. Only 2-3 example asserts in problem.txt
+3. 10+ tests in test.py with MINIMAL comments
+4. NO print, NO if __name__ in solution
+5. ORIGINAL problem, human-like writing throughout
+
+=== 🚨 CRITICAL: MUST STUMP CLAUDE SONNET 4.5 🚨 ===
+
+Claude Sonnet 4.5 is VERY good at coding. Your problem MUST be hard enough to make it FAIL.
+
+TECHNIQUES TO STUMP CLAUDE:
+1. **Combine 2-3 algorithms** - e.g., DP + Graph + Number Theory together
+2. **Non-obvious optimization** - O(n²) looks correct but TLEs; need O(n log n) trick
+3. **Tricky edge cases** - Empty arrays, single elements, MAX_INT overflow, negative zero
+4. **Counter-intuitive greedy** - Greedy looks right but fails; need DP/other approach
+5. **Hidden invariants** - Solution requires discovering a non-obvious mathematical property
+6. **Modular arithmetic traps** - Overflow, negative mods, inverse calculations
+7. **Graph edge cases** - Self-loops, disconnected components, bidirectional vs unidirectional
+8. **String/Array boundary tricks** - Off-by-one, inclusive vs exclusive ranges
+
+PROBLEM DIFFICULTY TARGET: Codeforces 1800-2200 rating (Div 1 B/C level)
+
+ANTI-PATTERNS (Claude will solve these easily):
+❌ Simple DP with obvious states
+❌ Basic graph traversal (BFS/DFS)
+❌ Straightforward greedy
+❌ Single-algorithm problems
+❌ Problems with obvious brute force that works
+
+GOOD PATTERNS (Claude struggles with):
+✅ DP on trees with rerooting
+✅ Segment tree with lazy propagation + custom merge
+✅ Convex hull trick / Li Chao tree
+✅ Heavy-light decomposition
+✅ FFT/NTT for polynomial multiplication
+✅ Centroid decomposition
+✅ Suffix array / suffix automaton
+✅ Flow networks with non-trivial modeling
+✅ Game theory with Sprague-Grundy
+✅ Inclusion-exclusion with Möbius function"""
     
     return prompt
 
