@@ -512,13 +512,17 @@ def generate_and_validate_problem(
                         update_task_progress(task_id, 74, f"🔧 Fixing semantic issues...", 
                                            "Asking generator to fix critical issues")
                         
-                        # Build feedback from semantic issues
-                        semantic_feedback = "🚨 CRITICAL SEMANTIC ISSUES TO FIX:\n\n"
-                        for issue in critical_sem_issues:
-                            semantic_feedback += f"❌ {issue.get('category')}: {issue.get('message')}\n"
-                            if issue.get('suggestion'):
-                                semantic_feedback += f"   💡 Fix: {issue.get('suggestion')}\n"
-                        semantic_feedback += "\nFix these issues in the problem statement, solution, and tests."
+                        # Pass the FULL quality report to the generator - it has detailed suggestions
+                        semantic_feedback = f"""🚨 QUALITY REPORT - FIX ALL ISSUES BELOW:
+
+{sem_report}
+
+INSTRUCTIONS:
+1. Fix ALL 🔴 critical issues in problem.txt (add constraints, clarify edge cases)
+2. Fix ALL issues in main.py (algorithm bugs, edge cases)
+3. Fix ALL issues in test.py (incorrect expected values, missing tests)
+4. Make comments HUMAN-LIKE (brief, no verbose AI-style explanations)
+5. Ensure solution passes ALL tests after fixes"""
                         
                         # Ask generator to fix
                         try:

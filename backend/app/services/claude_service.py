@@ -446,25 +446,37 @@ Fix ALL the issues mentioned above. Return the corrected files in this format:
 
 FIXED_PROBLEM:
 ~~~
-<corrected problem statement>
+<corrected problem statement with:
+- Clear constraints (e.g., "1 <= n <= 10^5", "0 <= values[i] <= 100")
+- Edge case behavior (empty input, zeros, negatives)
+- 2-3 example test cases with explanations>
 ~~~
 
 FIXED_SOLUTION:
 ```python
-<corrected solution - must pass all tests>
+<corrected solution with HUMAN-LIKE comments:
+- At most 1-2 brief comments explaining the algorithm
+- NO verbose step-by-step comments
+- NO "thinking out loud" comments
+- Code should be clean and self-documenting>
 ```
 
 FIXED_TESTS:
 ```python
-<corrected tests - fix any incorrect expected values>
+<corrected tests with HUMAN-LIKE style:
+- Descriptive test method names (test_empty_input, test_single_element, etc.)
+- NO comments explaining what the test does
+- NO multi-line reasoning comments
+- Just clean assertEqual/assertTrue statements>
 ```
 
-IMPORTANT:
-- Fix incorrect example outputs in problem statement
-- Fix any algorithm bugs in solution
-- Fix incorrect expected values in tests
-- Ensure solution passes ALL tests
-- Keep the same function signature"""
+CRITICAL REQUIREMENTS:
+1. Add missing constraints to problem statement (input ranges, types, edge cases)
+2. Fix any algorithm bugs in solution
+3. Fix incorrect expected values in tests
+4. Ensure solution passes ALL tests
+5. Keep the same function signature
+6. Comments must look HUMAN-WRITTEN, not AI-generated"""
 
         try:
             response = self.client.messages.create(
