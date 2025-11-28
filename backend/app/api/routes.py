@@ -19,6 +19,7 @@ from app.schemas import (
     GenerationTaskResponse,
     ProblemResponse,
     ProblemListResponse,
+    PaginatedProblemsResponse,
 )
 from app.tasks.worker_tasks import generate_problems_batch
 from app.tasks.competitive_tasks import generate_competitive_problem_task
@@ -96,36 +97,87 @@ async def get_task_status(
     return task
 
 
-@router.get("/problems", response_model=List[ProblemListResponse])
+@router.get("/problems", response_model=PaginatedProblemsResponse)
 async def list_problems(
+    # Filters
     subdomain: Optional[str] = Query(None, description="Filter by subdomain"),
-    status: Optional[ProblemStatus] = Query(None, description="Filter by status"),
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=1000),
+    status: Optional[str] = Query(None, description="Filter by status (accepted, rejected, failed, validating)"),
+    exported: Optional[str] = Query(None, description="Filter by export status (true, false)"),
+    generator: Optional[str] = Query(None, description="Filter by generator (gemini, claude)"),
+    search: Optional[str] = Query(None, description="Search by problem name"),
+    
+    # Pagination
+    page: int = Query(1, ge=1, description="Page number"),
+    page_size: int = Query(20, ge=1, le=100, description="Items per page"),
+    
+    # Sorting
+    sort_by: str = Query("created_at", description="Sort field (created_at, name, status)"),
+    sort_order: str = Query("desc", description="Sort order (asc, desc)"),
+    
     db: Session = Depends(get_db)
 ):
     """
-    List all problems with optional filters
+    List all problems with pagination, sorting, and filters
     """
     query = db.query(Problem)
     
+    # Apply filters
     if subdomain:
         query = query.filter(Problem.subdomain == subdomain)
     
     if status:
-        query = query.filter(Problem.status == status)
+        try:
+            status_enum = ProblemStatus(status)
+            query = query.filter(Problem.status == status_enum)
+        except ValueError:
+            pass  # Invalid status, ignore filter
     
-    problems = query.order_by(Problem.created_at.desc()).offset(skip).limit(limit).all()
+    if exported is not None:
+        if exported.lower() == 'true':
+            query = query.filter(Problem.exported == True)
+        elif exported.lower() == 'false':
+            query = query.filter((Problem.exported == False) | (Problem.exported == None))
+    
+    if generator:
+        query = query.filter(Problem.generator_name == generator)
+    
+    if search:
+        query = query.filter(Problem.name.ilike(f"%{search}%"))
+    
+    # Get total count before pagination
+    total = query.count()
+    
+    # Apply sorting
+    if sort_by == "name":
+        order_col = Problem.name
+    elif sort_by == "status":
+        order_col = Problem.status
+    else:
+        order_col = Problem.created_at
+    
+    if sort_order.lower() == "asc":
+        query = query.order_by(order_col.asc())
+    else:
+        query = query.order_by(order_col.desc())
+    
+    # Apply pagination
+    offset = (page - 1) * page_size
+    problems = query.offset(offset).limit(page_size).all()
+    
+    # Calculate pagination metadata
+    total_pages = (total + page_size - 1) // page_size  # Ceiling division
+    has_next = page < total_pages
+    has_prev = page > 1
     
     # Build response with Claude test results
-    result = []
+    items = []
     for problem in problems:
         claude_result = db.query(TestResult).filter(
             TestResult.problem_id == problem.id,
             TestResult.model_name == "claude-sonnet-4.5"
         ).first()
         
-        result.append(ProblemListResponse(
+        items.append(ProblemListResponse(
             id=problem.id,
             name=problem.name,
             subdomain=problem.subdomain,
@@ -138,7 +190,15 @@ async def list_problems(
             exported_at=problem.exported_at
         ))
     
-    return result
+    return PaginatedProblemsResponse(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+        has_next=has_next,
+        has_prev=has_prev
+    )
 
 
 @router.get("/problems/{problem_id}", response_model=ProblemResponse)

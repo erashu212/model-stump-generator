@@ -24,17 +24,33 @@ export const getTaskStatus = async (taskId) => {
   return response.data;
 };
 
-// Problem listing
-export const listProblems = async (filters = {}) => {
-  // Remove empty filter values
-  const cleanFilters = Object.entries(filters).reduce((acc, [key, value]) => {
-    if (value !== '' && value !== null && value !== undefined) {
-      acc[key] = value;
-    }
-    return acc;
-  }, {});
+// Problem listing with pagination, sorting, and filters
+export const listProblems = async ({
+  page = 1,
+  pageSize = 20,
+  sortBy = 'created_at',
+  sortOrder = 'desc',
+  status = null,
+  exported = null,
+  generator = null,
+  search = null,
+  subdomain = null,
+} = {}) => {
+  const params = {
+    page,
+    page_size: pageSize,
+    sort_by: sortBy,
+    sort_order: sortOrder,
+  };
   
-  const response = await api.get('/problems', { params: cleanFilters });
+  // Add optional filters
+  if (status && status !== 'all') params.status = status;
+  if (exported && exported !== 'all') params.exported = exported === 'exported' ? 'true' : 'false';
+  if (generator && generator !== 'all') params.generator = generator;
+  if (search) params.search = search;
+  if (subdomain) params.subdomain = subdomain;
+  
+  const response = await api.get('/problems', { params });
   return response.data;
 };
 

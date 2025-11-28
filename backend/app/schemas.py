@@ -88,3 +88,19 @@ class GenerateProblemsResponse(BaseModel):
     code_gen_count: int
     self_repair_count: int
 
+
+class PaginatedProblemsResponse(BaseModel):
+    """Paginated problems response with metadata"""
+    items: List[ProblemListResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+    has_next: bool
+    has_prev: bool
+
+
+class VerifyResponseRequest(BaseModel):
+    """Request to verify external code response"""
+    code: str = Field(..., description="Code to verify against problem tests")
+
