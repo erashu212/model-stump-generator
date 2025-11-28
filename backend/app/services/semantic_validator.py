@@ -24,7 +24,7 @@ class SemanticValidator:
     """LLM-based semantic validator for deep problem analysis."""
     
     def __init__(self):
-        genai.configure(api_key=settings.GEMINI_API_KEY)
+        genai.configure(api_key=settings.gemini_api_key)
         self.model = genai.GenerativeModel('gemini-2.0-flash-exp')
     
     async def validate_problem_semantically(

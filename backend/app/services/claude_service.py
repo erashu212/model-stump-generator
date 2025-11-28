@@ -404,3 +404,110 @@ MAKE THEM SIGNIFICANTLY HARDER:
             test_code = "\n".join(lines)
 
         return test_code
+    
+    def fix_problem_with_feedback(
+        self,
+        problem_txt: str,
+        main_py: str,
+        test_py: str,
+        semantic_feedback: str
+    ) -> Optional[Dict[str, str]]:
+        """
+        Fix problem based on semantic validation feedback.
+        
+        Args:
+            problem_txt: Current problem statement
+            main_py: Current solution
+            test_py: Current tests
+            semantic_feedback: Feedback from semantic validator
+            
+        Returns:
+            Dict with fixed files or None if fix failed
+        """
+        prompt = f"""Fix this coding problem based on the semantic validation feedback.
+
+CURRENT PROBLEM:
+{problem_txt}
+
+CURRENT SOLUTION:
+```python
+{main_py}
+```
+
+CURRENT TESTS:
+```python
+{test_py}
+```
+
+SEMANTIC VALIDATION FEEDBACK:
+{semantic_feedback}
+
+Fix ALL the issues mentioned above. Return the corrected files in this format:
+
+FIXED_PROBLEM:
+~~~
+<corrected problem statement>
+~~~
+
+FIXED_SOLUTION:
+```python
+<corrected solution - must pass all tests>
+```
+
+FIXED_TESTS:
+```python
+<corrected tests - fix any incorrect expected values>
+```
+
+IMPORTANT:
+- Fix incorrect example outputs in problem statement
+- Fix any algorithm bugs in solution
+- Fix incorrect expected values in tests
+- Ensure solution passes ALL tests
+- Keep the same function signature"""
+
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=8192,
+                temperature=0.3,
+                messages=[{"role": "user", "content": prompt}]
+            )
+            text = response.content[0].text
+            
+            # Extract fixed problem
+            problem_match = re.search(r'FIXED_PROBLEM:\s*~~~\s*(.*?)~~~', text, re.DOTALL)
+            if not problem_match:
+                problem_match = re.search(r'FIXED_PROBLEM:\s*```(?:txt)?\s*(.*?)```', text, re.DOTALL)
+            
+            # Extract fixed solution
+            solution_match = re.search(r'FIXED_SOLUTION:\s*```python\s*(.*?)```', text, re.DOTALL)
+            
+            # Extract fixed tests
+            test_match = re.search(r'FIXED_TESTS:\s*```python\s*(.*?)```', text, re.DOTALL)
+            
+            result = {}
+            
+            if problem_match:
+                result['problem_txt'] = problem_match.group(1).strip()
+            else:
+                result['problem_txt'] = problem_txt  # Keep original
+                
+            if solution_match:
+                result['main_py'] = solution_match.group(1).strip()
+            else:
+                result['main_py'] = main_py
+                
+            if test_match:
+                result['test_py'] = test_match.group(1).strip()
+                # Ensure test imports
+                entry_point = self._extract_entry_point(result['main_py'])
+                result['test_py'] = self._ensure_test_imports(result['test_py'], entry_point)
+            else:
+                result['test_py'] = test_py
+            
+            return result
+            
+        except Exception as e:
+            print(f"Error fixing problem: {e}", flush=True)
+            return None

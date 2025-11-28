@@ -452,54 +452,124 @@ def generate_and_validate_problem(
         
         # Step 3.5: Run LLM-based semantic validation (like their loki model)
         # This catches issues that AST/regex can't: ambiguity, algorithm bugs, etc.
-        try:
-            update_task_progress(task_id, 72, "🔍 Running semantic validation...", 
-                               "Checking for ambiguity, algorithm correctness, test coverage")
+        # If critical issues found, we REJECT and pass feedback for retry
+        max_semantic_retries = 2
+        semantic_retry = 0
+        semantic_passed = False
+        
+        while semantic_retry < max_semantic_retries and not semantic_passed:
+            semantic_retry += 1
             
-            # Read files for semantic validation
-            problem_txt_path = Path(folder_path) / "problem.txt"
-            main_py_path = Path(folder_path) / "src" / "main.py"
-            test_py_path = Path(folder_path) / "test.py"
-            
-            problem_txt_content = problem_txt_path.read_text(encoding='utf-8')
-            main_py_content = main_py_path.read_text(encoding='utf-8')
-            test_py_content = test_py_path.read_text(encoding='utf-8')
-            
-            import asyncio
-            # Run async semantic validation
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
             try:
-                sem_valid, sem_issues, sem_report = loop.run_until_complete(
-                    semantic_validator.validate_problem_semantically(
-                        problem_txt_content, main_py_content, test_py_content
-                    )
-                )
-            finally:
-                loop.close()
-            
-            # Save semantic report to file
-            sem_report_path = Path(folder_path) / "quality_report.txt"
-            sem_report_path.write_text(sem_report, encoding='utf-8')
-            logger.info(f"📝 Saved semantic validation report to {sem_report_path}")
-            print(f"📝 Saved semantic validation report to {sem_report_path}", flush=True)
-            
-            # Log any critical issues but don't block (for now)
-            critical_sem_issues = [i for i in sem_issues if i.get('severity') == 'critical']
-            if critical_sem_issues:
-                logger.warning(f"⚠️ Semantic validation found {len(critical_sem_issues)} critical issues:")
-                for issue in critical_sem_issues[:3]:
-                    logger.warning(f"  - {issue.get('category')}: {issue.get('message')}")
-                print(f"⚠️ Semantic validation found {len(critical_sem_issues)} critical issues", flush=True)
-                # NOTE: We continue anyway - this is informational for now
-                # In strict mode, you could reject here: raise ValueError(sem_report)
-            else:
-                logger.info(f"✅ Semantic validation passed with {len(sem_issues)} warnings")
-                print(f"✅ Semantic validation passed with {len(sem_issues)} warnings", flush=True)
+                update_task_progress(task_id, 72, f"🔍 Semantic validation (attempt {semantic_retry}/{max_semantic_retries})...", 
+                                   "Checking for ambiguity, algorithm correctness, test coverage")
                 
-        except Exception as sem_error:
-            logger.warning(f"⚠️ Semantic validation failed (continuing anyway): {sem_error}")
-            print(f"⚠️ Semantic validation failed (continuing anyway): {sem_error}", flush=True)
+                # Read files for semantic validation
+                problem_txt_path = Path(folder_path) / "problem.txt"
+                main_py_path = Path(folder_path) / "src" / "main.py"
+                test_py_path = Path(folder_path) / "test.py"
+                
+                problem_txt_content = problem_txt_path.read_text(encoding='utf-8')
+                main_py_content = main_py_path.read_text(encoding='utf-8')
+                test_py_content = test_py_path.read_text(encoding='utf-8')
+                
+                import asyncio
+                # Run async semantic validation
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                try:
+                    sem_valid, sem_issues, sem_report = loop.run_until_complete(
+                        semantic_validator.validate_problem_semantically(
+                            problem_txt_content, main_py_content, test_py_content
+                        )
+                    )
+                finally:
+                    loop.close()
+                
+                # Save semantic report to file
+                sem_report_path = Path(folder_path) / "quality_report.txt"
+                sem_report_path.write_text(sem_report, encoding='utf-8')
+                logger.info(f"📝 Saved semantic validation report to {sem_report_path}")
+                print(f"📝 Saved semantic validation report to {sem_report_path}", flush=True)
+                
+                # Check for critical issues
+                critical_sem_issues = [i for i in sem_issues if i.get('severity') == 'critical']
+                
+                if not critical_sem_issues:
+                    # No critical issues - passed!
+                    semantic_passed = True
+                    logger.info(f"✅ Semantic validation passed with {len(sem_issues)} warnings")
+                    print(f"✅ Semantic validation passed with {len(sem_issues)} warnings", flush=True)
+                else:
+                    # Critical issues found - try to fix
+                    logger.warning(f"❌ Semantic validation found {len(critical_sem_issues)} critical issues:")
+                    for issue in critical_sem_issues[:3]:
+                        logger.warning(f"  - {issue.get('category')}: {issue.get('message')}")
+                    print(f"❌ Semantic validation found {len(critical_sem_issues)} critical issues", flush=True)
+                    
+                    if semantic_retry < max_semantic_retries:
+                        # Ask generator to fix the issues
+                        update_task_progress(task_id, 74, f"🔧 Fixing semantic issues...", 
+                                           "Asking generator to fix critical issues")
+                        
+                        # Build feedback from semantic issues
+                        semantic_feedback = "🚨 CRITICAL SEMANTIC ISSUES TO FIX:\n\n"
+                        for issue in critical_sem_issues:
+                            semantic_feedback += f"❌ {issue.get('category')}: {issue.get('message')}\n"
+                            if issue.get('suggestion'):
+                                semantic_feedback += f"   💡 Fix: {issue.get('suggestion')}\n"
+                        semantic_feedback += "\nFix these issues in the problem statement, solution, and tests."
+                        
+                        # Ask generator to fix
+                        try:
+                            if generator_name == "claude":
+                                from app.services.claude_service import ClaudeService
+                                fixer = ClaudeService(model=settings.claude_model)
+                            else:
+                                from app.services.gemini_service import GeminiService
+                                fixer = GeminiService(model=settings.gemini_model)
+                            
+                            # Fix problem.txt
+                            fixed_problem = fixer.fix_problem_with_feedback(
+                                problem_txt_content, main_py_content, test_py_content, semantic_feedback
+                            )
+                            if fixed_problem:
+                                problem_txt_path.write_text(fixed_problem['problem_txt'], encoding='utf-8')
+                                if fixed_problem.get('main_py'):
+                                    main_py_path.write_text(fixed_problem['main_py'], encoding='utf-8')
+                                if fixed_problem.get('test_py'):
+                                    test_py_path.write_text(fixed_problem['test_py'], encoding='utf-8')
+                                logger.info(f"🔧 Applied semantic fixes")
+                                print(f"🔧 Applied semantic fixes", flush=True)
+                                
+                                # Re-run golden solution test after fix
+                                if subdomain == "code-generation":
+                                    passed, failed, total, output, error_details = test_runner.validate_code_generation_problem(folder_path)
+                                else:
+                                    passed, failed, total, output, error_details = test_runner.validate_self_repair_problem(folder_path)
+                                
+                                if failed > 0:
+                                    logger.warning(f"⚠️ Fix broke golden solution ({failed} failures), reverting...")
+                                    print(f"⚠️ Fix broke golden solution, reverting...", flush=True)
+                                    # Revert changes
+                                    problem_txt_path.write_text(problem_txt_content, encoding='utf-8')
+                                    main_py_path.write_text(main_py_content, encoding='utf-8')
+                                    test_py_path.write_text(test_py_content, encoding='utf-8')
+                                    semantic_passed = True  # Accept with warnings
+                        except Exception as fix_error:
+                            logger.warning(f"⚠️ Could not apply semantic fix: {fix_error}")
+                            print(f"⚠️ Could not apply semantic fix: {fix_error}", flush=True)
+                            semantic_passed = True  # Accept with warnings
+                    else:
+                        # Max retries reached - accept with warnings
+                        logger.warning(f"⚠️ Max semantic retries reached, accepting with warnings")
+                        print(f"⚠️ Max semantic retries reached, accepting with warnings", flush=True)
+                        semantic_passed = True
+                        
+            except Exception as sem_error:
+                logger.warning(f"⚠️ Semantic validation error: {sem_error}")
+                print(f"⚠️ Semantic validation error: {sem_error}", flush=True)
+                semantic_passed = True  # Continue on error
         
         # Save golden solution test results
         test_result_golden = TestResult(
