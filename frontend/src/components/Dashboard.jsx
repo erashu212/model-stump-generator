@@ -493,8 +493,8 @@ function Dashboard() {
 
         {/* Progress Tracker */}
         {generating && activeTask && (
-          <div className="mx-6 mt-4">
-            <div className={`${theme.bgCard} border ${theme.border} rounded-xl p-4 shadow-sm`}>
+          <div className="px-6 pt-4">
+            <div className={`${darkMode ? 'bg-slate-800/90 backdrop-blur-sm' : 'bg-white'} border ${theme.border} rounded-xl p-6 shadow-lg`}>
               <ProgressTracker 
                 taskId={activeTask} 
                 onComplete={() => {
@@ -503,13 +503,14 @@ function Dashboard() {
                   loadProblems();
                   loadStats();
                 }}
+                darkMode={darkMode}
               />
             </div>
           </div>
         )}
 
         {/* Filters */}
-        <div className="px-6 py-4">
+        <div className={`px-6 ${generating && activeTask ? 'pt-4' : 'py-4'}`}>
           <div className={`${theme.bgCard} border ${theme.border} rounded-xl p-4 shadow-sm`}>
             <div className="flex flex-wrap gap-4 items-center">
               {/* Search */}
@@ -596,7 +597,7 @@ function Dashboard() {
         </div>
 
         {/* Table */}
-        <div className="flex-1 px-6 pb-6 overflow-hidden">
+        <div className={`flex-1 px-6 pb-6 overflow-hidden ${generating && activeTask ? 'min-h-0' : ''}`}>
           <div className={`h-full ${theme.bgCard} border ${theme.border} rounded-xl overflow-hidden flex flex-col shadow-sm`}>
             {loading ? (
               <div className="flex-1 flex justify-center items-center">
