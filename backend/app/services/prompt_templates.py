@@ -53,23 +53,63 @@ def get_code_generation_prompt(validation_feedback: str = "") -> str:
 CATEGORY: {selected_category}
 THEME: {selected_theme}
 
-=== CRITICAL: HUMAN-LIKE CODE ===
+=== CRITICAL: HUMAN DEVELOPER STYLE CODE ===
 
-Your code and comments MUST look human-written, NOT AI-generated:
+Your code MUST look like a human developer wrote it, NOT an AI:
 
-❌ BAD (AI-style verbose comments):
+❌ BAD main.py (AI-style):
 ```python
-def test_example1(self):
-    # 7 passengers to go 0->2
-    # Direct route: capacity 10, cost 10 -> can take all 7 for cost 70
-    # But 0->1->2: only 5 capacity at cost 2+? wait no 1->2 doesn't exist
-    # Route 0->1 cap 5 cost 2, route 0->2 cap 10 cost 10
-    # Best: send 5 via 0->1... but 1->2 doesn't exist, so must use direct
-    # Actually only 0->2 direct works, so 7*10=70... but answer is 65
-    self.assertEqual(solve(...), 65)
+def solve(*, n: int, edges: List[List[int]]) -> int:
+    # First, we need to build the adjacency list representation of the graph
+    # This will help us efficiently traverse the graph later
+    adj = defaultdict(list)
+    # Iterate through each edge and add it to both directions since undirected
+    for u, v, w in edges:
+        adj[u].append((v, w))  # Add edge from u to v with weight w
+        adj[v].append((u, w))  # Add edge from v to u with weight w (undirected)
+    # Now we use Dijkstra's algorithm to find shortest path
+    # Initialize distances to infinity
+    dist = [float('inf')] * n
+    dist[0] = 0  # Starting node has distance 0
+    # ... more verbose comments
 ```
 
-✅ GOOD (human-style minimal comments):
+✅ GOOD main.py (human developer style):
+```python
+def solve(*, n: int, edges: List[List[int]]) -> int:
+    # Dijkstra with adjacency list
+    adj = defaultdict(list)
+    for u, v, w in edges:
+        adj[u].append((v, w))
+        adj[v].append((u, w))
+    
+    dist = [float('inf')] * n
+    dist[0] = 0
+    pq = [(0, 0)]
+    
+    while pq:
+        d, u = heappop(pq)
+        if d > dist[u]:
+            continue
+        for v, w in adj[u]:
+            if dist[u] + w < dist[v]:
+                dist[v] = dist[u] + w
+                heappush(pq, (dist[v], v))
+    
+    return dist[n-1] if dist[n-1] != float('inf') else -1
+```
+
+❌ BAD test.py (AI-style):
+```python
+def test_example1(self):
+    # Test case with 7 passengers going from 0 to 2
+    # We have two routes: 0->1 with capacity 5 and cost 2
+    # And 0->2 with capacity 10 and cost 10
+    # The optimal solution is to send 5 via cheaper route...
+    self.assertEqual(solve(n=7, routes=[[0,1,5,2],[0,2,10,10]]), 65)
+```
+
+✅ GOOD test.py (human developer style):
 ```python
 def test_basic(self):
     self.assertEqual(solve(n=7, routes=[[0,1,5,2],[0,2,10,10]]), 65)
@@ -77,16 +117,21 @@ def test_basic(self):
 def test_single_route(self):
     self.assertEqual(solve(n=3, routes=[[0,1,5,1]]), 3)
 
-def test_no_path(self):
-    self.assertEqual(solve(n=5, routes=[]), -1)
+def test_empty(self):
+    self.assertEqual(solve(n=0, routes=[]), 0)
+
+def test_large_input(self):
+    # stress test
+    routes = [[i, i+1, 100, 1] for i in range(999)]
+    self.assertEqual(solve(n=1000, routes=routes), 999)
 ```
 
-COMMENT RULES:
-- NO "thinking out loud" comments
-- NO explaining what the test does (the test name says it)
-- NO multi-line reasoning comments
-- At most 1 short comment per test if truly needed
-- Solution code: brief algorithm comments only, not step-by-step
+HUMAN DEVELOPER COMMENT STYLE:
+- main.py: ONE brief comment at top (e.g., "# Dijkstra with adjacency list")
+- main.py: NO line-by-line explanations
+- test.py: NO comments (test name is self-documenting)
+- test.py: At most "# stress test" or "# edge case" if needed
+- NEVER explain what code does - code should be self-explanatory
 
 === GENERATE THESE SECTIONS ===
 
@@ -113,7 +158,8 @@ def solve(*, param1: Type1, param2: Type2) -> ReturnType:
 SOLUTION:
 ```python
 def solve(*, param1: Type1, param2: Type2) -> ReturnType:
-    # Brief algorithm description (1-2 lines max)
+    # One-line algorithm name (e.g., "DP on subsequences" or "BFS with state")
+    # NO OTHER COMMENTS - code must be self-documenting
     pass
 ```
 
@@ -126,13 +172,20 @@ class TestSolution(unittest.TestCase):
     def test_basic(self):
         self.assertEqual(solve(...), ...)
     
-    def test_edge_empty(self):
+    def test_empty_input(self):
         self.assertEqual(solve(...), ...)
     
-    def test_large(self):
+    def test_single_element(self):
         self.assertEqual(solve(...), ...)
     
-    # 10+ test methods, minimal or no comments
+    def test_negative_values(self):
+        self.assertEqual(solve(...), ...)
+    
+    def test_large_input(self):
+        # stress test
+        self.assertEqual(solve(...), ...)
+    
+    # 10+ tests, NO COMMENTS except "# stress test" or "# edge case"
 
 if __name__ == "__main__":
     unittest.main()
@@ -236,12 +289,20 @@ def get_self_repair_prompt(validation_feedback: str = "") -> str:
 CATEGORY: {selected_category}
 THEME: {selected_theme}
 
-=== CRITICAL: HUMAN-LIKE CODE ===
+=== CRITICAL: HUMAN DEVELOPER STYLE CODE ===
 
-NO verbose AI-style comments. Keep comments minimal:
-- Test methods: no comments, descriptive names only
-- Solution: 1-2 line algorithm comment max
-- No "thinking out loud" or reasoning comments
+Code must look like a senior developer wrote it, NOT an AI:
+
+main.py style:
+- ONE comment at top: "# DP approach" or "# Two-pointer solution"
+- NO line-by-line explanations
+- NO "First we...", "Then we...", "Finally..."
+- Clean, self-documenting code
+
+test.py style:
+- NO comments at all (test names are self-documenting)
+- Exception: "# stress test" for large input tests
+- Descriptive method names: test_empty, test_negative, test_overflow
 
 === GENERATE THESE SECTIONS ===
 
