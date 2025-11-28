@@ -7,6 +7,8 @@ function Dashboard() {
   const [stats, setStats] = useState({ total: 0, accepted: 0, rejected: 0, failed: 0 });
   const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('theme');
     return saved ? saved === 'dark' : true;
@@ -140,9 +142,15 @@ function Dashboard() {
     return () => clearInterval(interval);
   }, [activeTask]);
 
-  const loadProblems = async (pageNum = pagination.page) => {
+  const loadProblems = async (pageNum = pagination.page, showLoader = false) => {
     try {
-      setLoading(true);
+      // Only show full loading spinner on initial load or explicit request
+      if (isInitialLoad || showLoader) {
+        setLoading(true);
+      } else {
+        setIsRefreshing(true);
+      }
+      
       const data = await listProblems({
         page: pageNum,
         pageSize: pagination.pageSize,
@@ -179,10 +187,14 @@ function Dashboard() {
       }
       
       setLoading(false);
+      setIsRefreshing(false);
+      setIsInitialLoad(false);
     } catch (err) {
       console.error('Failed to load problems:', err);
       setProblems([]);
       setLoading(false);
+      setIsRefreshing(false);
+      setIsInitialLoad(false);
     }
   };
   
@@ -527,12 +539,13 @@ function Dashboard() {
             </button>
             <button
               onClick={() => { loadProblems(); loadStats(); }}
-              className={`px-4 py-2.5 ${theme.bgInput} border ${theme.borderInput} ${theme.bgHover} ${theme.textMuted} rounded-xl transition-all flex items-center gap-2 text-sm font-medium`}
+              disabled={isRefreshing}
+              className={`px-4 py-2.5 ${theme.bgInput} border ${theme.borderInput} ${theme.bgHover} ${theme.textMuted} rounded-xl transition-all flex items-center gap-2 text-sm font-medium disabled:opacity-70`}
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-              Refresh
+              {isRefreshing ? 'Refreshing...' : 'Refresh'}
             </button>
           </div>
         </header>
@@ -644,7 +657,7 @@ function Dashboard() {
         {/* Table */}
         <div className={`flex-1 px-6 pb-6 overflow-hidden ${generating && activeTask ? 'min-h-0' : ''}`}>
           <div className={`h-full ${theme.bgCard} border ${theme.border} rounded-xl overflow-hidden flex flex-col shadow-sm`}>
-            {loading ? (
+            {loading && isInitialLoad ? (
               <div className="flex-1 flex justify-center items-center">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
               </div>
@@ -658,6 +671,10 @@ function Dashboard() {
               </div>
             ) : (
               <>
+                {/* Refresh indicator bar */}
+                {isRefreshing && (
+                  <div className="h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-500 animate-pulse" />
+                )}
                 <div className="flex-1 overflow-auto">
                   <table className="w-full">
                     <thead className={`${theme.bgTableHead} sticky top-0`}>
