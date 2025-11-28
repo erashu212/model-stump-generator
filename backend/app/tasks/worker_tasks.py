@@ -11,6 +11,7 @@ from app.services.problem_generator_factory import get_generator_instance
 from app.services.test_runner import test_runner
 from app.services.problem_service import problem_service
 from app.services.problem_validator import problem_validator
+from app.services.semantic_validator import semantic_validator
 from app.database import SessionLocal
 from app.models import Problem, TestResult, GenerationTask, ProblemStatus, TaskStatus
 from app.config import settings
@@ -449,6 +450,57 @@ def generate_and_validate_problem(
         update_task_progress(task_id, 70, "✅ Golden solution passed all tests!", 
                            f"Reference solution: {passed}/{total} passed")
         
+        # Step 3.5: Run LLM-based semantic validation (like their loki model)
+        # This catches issues that AST/regex can't: ambiguity, algorithm bugs, etc.
+        try:
+            update_task_progress(task_id, 72, "🔍 Running semantic validation...", 
+                               "Checking for ambiguity, algorithm correctness, test coverage")
+            
+            # Read files for semantic validation
+            problem_txt_path = Path(folder_path) / "problem.txt"
+            main_py_path = Path(folder_path) / "src" / "main.py"
+            test_py_path = Path(folder_path) / "test.py"
+            
+            problem_txt_content = problem_txt_path.read_text(encoding='utf-8')
+            main_py_content = main_py_path.read_text(encoding='utf-8')
+            test_py_content = test_py_path.read_text(encoding='utf-8')
+            
+            import asyncio
+            # Run async semantic validation
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            try:
+                sem_valid, sem_issues, sem_report = loop.run_until_complete(
+                    semantic_validator.validate_problem_semantically(
+                        problem_txt_content, main_py_content, test_py_content
+                    )
+                )
+            finally:
+                loop.close()
+            
+            # Save semantic report to file
+            sem_report_path = Path(folder_path) / "quality_report.txt"
+            sem_report_path.write_text(sem_report, encoding='utf-8')
+            logger.info(f"📝 Saved semantic validation report to {sem_report_path}")
+            print(f"📝 Saved semantic validation report to {sem_report_path}", flush=True)
+            
+            # Log any critical issues but don't block (for now)
+            critical_sem_issues = [i for i in sem_issues if i.get('severity') == 'critical']
+            if critical_sem_issues:
+                logger.warning(f"⚠️ Semantic validation found {len(critical_sem_issues)} critical issues:")
+                for issue in critical_sem_issues[:3]:
+                    logger.warning(f"  - {issue.get('category')}: {issue.get('message')}")
+                print(f"⚠️ Semantic validation found {len(critical_sem_issues)} critical issues", flush=True)
+                # NOTE: We continue anyway - this is informational for now
+                # In strict mode, you could reject here: raise ValueError(sem_report)
+            else:
+                logger.info(f"✅ Semantic validation passed with {len(sem_issues)} warnings")
+                print(f"✅ Semantic validation passed with {len(sem_issues)} warnings", flush=True)
+                
+        except Exception as sem_error:
+            logger.warning(f"⚠️ Semantic validation failed (continuing anyway): {sem_error}")
+            print(f"⚠️ Semantic validation failed (continuing anyway): {sem_error}", flush=True)
+        
         # Save golden solution test results
         test_result_golden = TestResult(
             problem_id=problem.id,
@@ -603,8 +655,8 @@ def generate_and_validate_problem(
                 _generate_failure_explanation_file(
                     folder_path=folder_path,
                     problem_name=problem_name,
-                    problem_txt=problem_txt,
-                    claude_code=claude_code if 'claude_code' in dir() else "Code not captured",
+                    problem_txt=problem_txt_content if 'problem_txt_content' in dir() else "",
+                    claude_code=claude_solution if 'claude_solution' in dir() else "Code not captured",
                     test_output=claude_output,
                     passed=claude_passed,
                     failed=claude_failed,
