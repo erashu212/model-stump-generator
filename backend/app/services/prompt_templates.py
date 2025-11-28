@@ -17,23 +17,24 @@ def get_code_generation_prompt(validation_feedback: str = "") -> str:
     
     import random
     
-    # HARD categories that stump Claude - Codeforces 1800+ level
+    # BALANCED categories - hard enough to stump Claude but LLM can solve correctly
+    # Focus on TRICKY problems, not complex data structures
     categories = [
-        "DP on Trees with Rerooting",
-        "Segment Tree with Lazy Propagation",
-        "Convex Hull Trick / Li Chao Tree",
-        "Heavy-Light Decomposition",
-        "Centroid Decomposition",
-        "Suffix Array / Suffix Automaton",
-        "Min-Cost Max-Flow",
-        "Sprague-Grundy Game Theory",
-        "Inclusion-Exclusion with Möbius",
-        "DP with Bitmask + Optimization",
-        "2-SAT with Implication Graph",
-        "Persistent Data Structures",
-        "Mo's Algorithm with Updates",
-        "Aho-Corasick + DP",
-        "Treap / Splay Tree Operations",
+        "DP with Non-Obvious State",
+        "Greedy with Counter-Example Trap",
+        "Graph with Hidden Edge Cases",
+        "Math with Overflow/Modulo Traps",
+        "String with Boundary Tricks",
+        "Array with Off-by-One Traps",
+        "Binary Search on Answer",
+        "Two Pointers with Edge Cases",
+        "Sliding Window with Tricky Reset",
+        "DFS/BFS with State Tracking",
+        "Interval Scheduling with Conflicts",
+        "Prefix Sum with Negative Numbers",
+        "Monotonic Stack/Queue",
+        "Union-Find with Path Compression Edge Cases",
+        "Topological Sort with Cycle Detection",
     ]
     selected_category = random.choice(categories)
     
@@ -149,40 +150,50 @@ METADATA:
 4. NO print, NO if __name__ in solution
 5. ORIGINAL problem, human-like writing throughout
 
-=== 🚨 CRITICAL: MUST STUMP CLAUDE SONNET 4.5 🚨 ===
+=== 🚨 CRITICAL: STUMP CLAUDE WITH TRICKY PROBLEMS 🚨 ===
 
-Claude Sonnet 4.5 is VERY good at coding. Your problem MUST be hard enough to make it FAIL.
+Claude Sonnet 4.5 is good at standard algorithms. Stump it with TRICKY problems, not complex ones.
 
-TECHNIQUES TO STUMP CLAUDE:
-1. **Combine 2-3 algorithms** - e.g., DP + Graph + Number Theory together
-2. **Non-obvious optimization** - O(n²) looks correct but TLEs; need O(n log n) trick
-3. **Tricky edge cases** - Empty arrays, single elements, MAX_INT overflow, negative zero
-4. **Counter-intuitive greedy** - Greedy looks right but fails; need DP/other approach
-5. **Hidden invariants** - Solution requires discovering a non-obvious mathematical property
-6. **Modular arithmetic traps** - Overflow, negative mods, inverse calculations
-7. **Graph edge cases** - Self-loops, disconnected components, bidirectional vs unidirectional
-8. **String/Array boundary tricks** - Off-by-one, inclusive vs exclusive ranges
+⚠️ IMPORTANT: Your golden solution MUST BE 100% CORRECT. If you can't solve it, don't generate it.
 
-PROBLEM DIFFICULTY TARGET: Codeforces 1800-2200 rating (Div 1 B/C level)
+HOW TO STUMP CLAUDE (while keeping solution simple):
 
-ANTI-PATTERNS (Claude will solve these easily):
-❌ Simple DP with obvious states
-❌ Basic graph traversal (BFS/DFS)
-❌ Straightforward greedy
-❌ Single-algorithm problems
-❌ Problems with obvious brute force that works
+1. **Misleading Problem Description**
+   - Problem sounds like greedy but needs DP
+   - Problem sounds like BFS but needs Dijkstra
+   - Obvious O(n²) approach exists but TLEs
 
-GOOD PATTERNS (Claude struggles with):
-✅ DP on trees with rerooting
-✅ Segment tree with lazy propagation + custom merge
-✅ Convex hull trick / Li Chao tree
-✅ Heavy-light decomposition
-✅ FFT/NTT for polynomial multiplication
-✅ Centroid decomposition
-✅ Suffix array / suffix automaton
-✅ Flow networks with non-trivial modeling
-✅ Game theory with Sprague-Grundy
-✅ Inclusion-exclusion with Möbius function"""
+2. **Tricky Edge Cases Claude Misses**
+   - Empty input returns non-obvious value (not 0 or -1)
+   - Single element has special behavior
+   - Negative numbers change the logic
+   - Integer overflow at boundaries
+   - Off-by-one in ranges (inclusive vs exclusive)
+
+3. **Hidden Constraints**
+   - Must handle duplicates specially
+   - Order matters when it seems it shouldn't
+   - Floating point precision issues
+   - Modulo with negative numbers
+
+4. **Counter-Examples to Greedy**
+   - Local optimum ≠ global optimum
+   - Greedy works for examples but fails on hidden test
+
+DIFFICULTY: Medium-Hard (Codeforces 1400-1700)
+- NOT super complex algorithms
+- BUT with tricky edge cases and non-obvious logic
+
+YOUR SOLUTION MUST:
+✅ Be 100% correct (test it mentally)
+✅ Pass ALL edge cases you create
+✅ Use standard algorithms (DP, graphs, etc.)
+✅ Have a non-obvious trick that Claude might miss
+
+DON'T CREATE:
+❌ Problems requiring advanced data structures (segment trees, etc.)
+❌ Problems you can't solve yourself
+❌ Problems with complex math (FFT, number theory proofs)"""
     
     return prompt
 
