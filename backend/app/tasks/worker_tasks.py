@@ -486,20 +486,45 @@ def generate_and_validate_problem(
                 finally:
                     loop.close()
                 
-                # Save semantic report to file
+                # Save semantic report with version history
                 sem_report_path = Path(folder_path) / "quality_report.txt"
-                sem_report_path.write_text(sem_report, encoding='utf-8')
-                logger.info(f"📝 Saved semantic validation report to {sem_report_path}")
-                print(f"📝 Saved semantic validation report to {sem_report_path}", flush=True)
+                
+                # Build versioned report
+                version_header = f"\n{'='*60}\n📋 VALIDATION ATTEMPT {semantic_retry}/{max_semantic_retries}\n{'='*60}\n"
+                
+                if semantic_retry == 1:
+                    # First attempt - create new file
+                    full_report = f"🔍 SEMANTIC VALIDATION HISTORY\n\nThis file tracks all validation attempts and fixes.\n{version_header}{sem_report}"
+                else:
+                    # Subsequent attempts - append to existing
+                    existing_report = sem_report_path.read_text(encoding='utf-8') if sem_report_path.exists() else ""
+                    full_report = f"{existing_report}\n{version_header}{sem_report}"
+                
+                sem_report_path.write_text(full_report, encoding='utf-8')
+                logger.info(f"📝 Saved semantic validation report (attempt {semantic_retry}) to {sem_report_path}")
+                print(f"📝 Saved semantic validation report (attempt {semantic_retry}) to {sem_report_path}", flush=True)
                 
                 # Check for critical issues
                 critical_sem_issues = [i for i in sem_issues if i.get('severity') == 'critical']
+                warning_issues = [i for i in sem_issues if i.get('severity') == 'warning']
                 
                 if not critical_sem_issues:
                     # No critical issues - passed!
                     semantic_passed = True
-                    logger.info(f"✅ Semantic validation passed with {len(sem_issues)} warnings")
-                    print(f"✅ Semantic validation passed with {len(sem_issues)} warnings", flush=True)
+                    
+                    # Add final summary to report
+                    final_summary = f"\n\n{'='*60}\n✅ FINAL STATUS: PASSED\n{'='*60}\n"
+                    final_summary += f"Validation passed on attempt {semantic_retry}/{max_semantic_retries}\n"
+                    final_summary += f"Critical issues: 0\n"
+                    final_summary += f"Warnings: {len(warning_issues)}\n"
+                    if semantic_retry > 1:
+                        final_summary += f"\n✅ Issues from previous attempts were FIXED by the generator.\n"
+                    
+                    existing_report = sem_report_path.read_text(encoding='utf-8')
+                    sem_report_path.write_text(existing_report + final_summary, encoding='utf-8')
+                    
+                    logger.info(f"✅ Semantic validation passed with {len(warning_issues)} warnings")
+                    print(f"✅ Semantic validation passed with {len(warning_issues)} warnings", flush=True)
                 else:
                     # Critical issues found - try to fix
                     logger.warning(f"❌ Semantic validation found {len(critical_sem_issues)} critical issues:")
@@ -588,9 +613,22 @@ INSTRUCTIONS:
                             print(f"⚠️ Could not apply semantic fix: {fix_error}", flush=True)
                             semantic_passed = True  # Accept with warnings
                     else:
-                        # Max retries reached - accept with warnings
+                        # Max retries reached - accept with warnings but document it
                         logger.warning(f"⚠️ Max semantic retries reached, accepting with warnings")
                         print(f"⚠️ Max semantic retries reached, accepting with warnings", flush=True)
+                        
+                        # Add final summary showing unfixed issues
+                        final_summary = f"\n\n{'='*60}\n⚠️ FINAL STATUS: ACCEPTED WITH WARNINGS\n{'='*60}\n"
+                        final_summary += f"Max retries ({max_semantic_retries}) reached.\n"
+                        final_summary += f"Remaining critical issues: {len(critical_sem_issues)}\n"
+                        final_summary += f"Remaining warnings: {len(warning_issues)}\n"
+                        final_summary += f"\n⚠️ The following issues could NOT be fixed:\n"
+                        for issue in critical_sem_issues[:5]:
+                            final_summary += f"  🔴 {issue.get('message', 'Unknown issue')[:100]}...\n"
+                        
+                        existing_report = sem_report_path.read_text(encoding='utf-8') if sem_report_path.exists() else ""
+                        sem_report_path.write_text(existing_report + final_summary, encoding='utf-8')
+                        
                         semantic_passed = True
                         
             except Exception as sem_error:
