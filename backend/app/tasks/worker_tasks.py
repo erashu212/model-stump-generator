@@ -555,7 +555,30 @@ def generate_and_validate_problem(
                                     problem_txt_path.write_text(problem_txt_content, encoding='utf-8')
                                     main_py_path.write_text(main_py_content, encoding='utf-8')
                                     test_py_path.write_text(test_py_content, encoding='utf-8')
-                                    semantic_passed = True  # Accept with warnings
+                                    
+                                    # IMPORTANT: Re-run tests on reverted files to restore correct values
+                                    if subdomain == "code-generation":
+                                        passed, failed, total, output, error_details = test_runner.validate_code_generation_problem(folder_path)
+                                    else:
+                                        passed, failed, total, output, error_details = test_runner.validate_self_repair_problem(folder_path)
+                                    
+                                    if failed > 0:
+                                        # Original golden solution was also broken - this shouldn't happen
+                                        # but if it does, fail the problem
+                                        logger.error(f"❌ Original golden solution also fails after revert! {failed}/{total} failed")
+                                        print(f"❌ Original golden solution also fails after revert!", flush=True)
+                                        problem.status = ProblemStatus.FAILED
+                                        problem.error_message = f"Golden solution broken: {failed}/{total} tests failed"
+                                        db.commit()
+                                        update_task_completion(task_id, completed=False, failed=True)
+                                        return {
+                                            "success": False,
+                                            "error": f"Golden solution failed {failed}/{total} tests",
+                                            "problem_id": problem.id,
+                                            "subdomain": subdomain
+                                        }
+                                    
+                                    semantic_passed = True  # Continue with original (working) solution
                         except Exception as fix_error:
                             logger.warning(f"⚠️ Could not apply semantic fix: {fix_error}")
                             print(f"⚠️ Could not apply semantic fix: {fix_error}", flush=True)
