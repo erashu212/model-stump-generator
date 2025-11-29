@@ -686,8 +686,22 @@ async def verify_response(
         problem.folder_path, code
     )
     
+    # Check for superficial failures (import errors, syntax errors, etc.)
+    is_superficial, superficial_reason = test_runner.is_superficial_failure(output)
+    
     # Extract individual test results
     test_results = test_runner.extract_all_test_results(output)
+    
+    # Determine success - only count genuine logic failures, not superficial ones
+    if is_superficial:
+        success = False
+        message = f"⚠️ SUPERFICIAL FAILURE - {superficial_reason}. This doesn't count as stumping the model."
+    elif failed > 0:
+        success = True
+        message = f"✅ Claude FAILED {failed}/{total} tests - Problem is valid!"
+    else:
+        success = False
+        message = f"❌ Claude PASSED all tests - Problem too easy!"
     
     return {
         "problem_id": problem_id,
@@ -695,8 +709,10 @@ async def verify_response(
         "passed": passed,
         "failed": failed,
         "total": total,
-        "success": failed > 0,  # Success means Claude failed (problem is valid)
-        "message": f"Claude {'FAILED' if failed > 0 else 'PASSED'} - {'Problem is valid!' if failed > 0 else 'Problem too easy!'}",
+        "success": success,
+        "is_superficial_failure": is_superficial,
+        "superficial_reason": superficial_reason if is_superficial else None,
+        "message": message,
         "test_results": test_results,
         "output": output,
         "error_details": error_details

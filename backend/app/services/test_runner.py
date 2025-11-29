@@ -164,6 +164,68 @@ class TestRunner:
 
         return "\n".join(error_lines[:50])  # Limit to first 50 lines
 
+    def is_superficial_failure(self, output: str) -> Tuple[bool, str]:
+        """
+        Check if test failure is superficial (import errors, syntax errors, etc.)
+        rather than a genuine logic failure.
+        
+        Superficial failures include:
+        - ImportError: cannot import name 'solve' 
+        - SyntaxError in the solution
+        - NameError: name 'xxx' is not defined
+        - ModuleNotFoundError
+        - IndentationError
+        
+        These don't count as "stumping" the model - they're just formatting issues.
+        
+        Args:
+            output: Test output string
+            
+        Returns:
+            Tuple of (is_superficial, reason)
+        """
+        output_lower = output.lower()
+        
+        # Check for import errors (missing solve function, wrong function name)
+        if "importerror: cannot import name" in output_lower:
+            if "'solve'" in output_lower:
+                return (True, "Model did not define a 'solve' function")
+            return (True, "Import error - model's code structure doesn't match expected interface")
+        
+        if "importerror: failed to import test module" in output_lower:
+            return (True, "Import error - model's code has import/syntax issues")
+        
+        # Check for syntax errors
+        if "syntaxerror:" in output_lower:
+            return (True, "Syntax error in model's code")
+        
+        # Check for indentation errors
+        if "indentationerror:" in output_lower:
+            return (True, "Indentation error in model's code")
+        
+        # Check for module not found (missing imports)
+        if "modulenotfounderror:" in output_lower:
+            return (True, "Model used unavailable module/library")
+        
+        # Check if ALL tests errored (not failed) - likely structural issue
+        if "errors=" in output_lower and "failures=" not in output_lower:
+            # All results are errors, not actual test failures
+            ran_match = re.search(r"Ran (\d+) test", output)
+            errors_match = re.search(r"errors=(\d+)", output)
+            if ran_match and errors_match:
+                total = int(ran_match.group(1))
+                errors = int(errors_match.group(1))
+                if errors == total:
+                    return (True, "All tests errored (likely import/syntax issue)")
+        
+        # Check for NameError at module level (usually missing function definition)
+        if "nameerror:" in output_lower and "is not defined" in output_lower:
+            # Check if it's at import time (superficial) vs runtime (legitimate)
+            if "in <module>" in output_lower:
+                return (True, "NameError at module level - missing definition")
+        
+        return (False, "")
+
     def run_with_custom_code(
         self, folder_path: str, custom_code: str
     ) -> Tuple[int, int, int, str, Dict[str, Any]]:

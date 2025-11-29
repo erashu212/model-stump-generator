@@ -1237,17 +1237,40 @@ function Dashboard() {
                     </div>
                     
                     {verifyResult && (
-                      <div className={`mt-4 p-4 rounded-xl border ${verifyResult.success ? darkMode ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-emerald-50 border-emerald-200' : darkMode ? 'bg-rose-500/10 border-rose-500/30' : 'bg-rose-50 border-rose-200'}`}>
+                      <div className={`mt-4 p-4 rounded-xl border ${
+                        verifyResult.is_superficial_failure 
+                          ? darkMode ? 'bg-amber-500/10 border-amber-500/30' : 'bg-amber-50 border-amber-200'
+                          : verifyResult.success 
+                            ? darkMode ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-emerald-50 border-emerald-200' 
+                            : darkMode ? 'bg-rose-500/10 border-rose-500/30' : 'bg-rose-50 border-rose-200'
+                      }`}>
                         <div className="flex items-center justify-between mb-2">
-                          <h4 className={`font-bold ${verifyResult.success ? 'text-emerald-600' : 'text-rose-600'}`}>
-                            {verifyResult.success ? '✅ Problem Valid!' : '❌ Problem Too Easy!'}
+                          <h4 className={`font-bold ${
+                            verifyResult.is_superficial_failure 
+                              ? 'text-amber-600' 
+                              : verifyResult.success ? 'text-emerald-600' : 'text-rose-600'
+                          }`}>
+                            {verifyResult.is_superficial_failure 
+                              ? '⚠️ Superficial Failure!' 
+                              : verifyResult.success ? '✅ Problem Valid!' : '❌ Problem Too Easy!'}
                           </h4>
                           <div className="flex items-center gap-3 text-sm">
                             <span className="text-emerald-600 font-semibold">{verifyResult.passed} passed</span>
                             <span className="text-rose-600 font-semibold">{verifyResult.failed} failed</span>
                           </div>
                         </div>
-                        <p className={`text-sm ${verifyResult.success ? darkMode ? 'text-emerald-400' : 'text-emerald-700' : darkMode ? 'text-rose-400' : 'text-rose-700'}`}>{verifyResult.message}</p>
+                        <p className={`text-sm ${
+                          verifyResult.is_superficial_failure 
+                            ? darkMode ? 'text-amber-400' : 'text-amber-700'
+                            : verifyResult.success 
+                              ? darkMode ? 'text-emerald-400' : 'text-emerald-700' 
+                              : darkMode ? 'text-rose-400' : 'text-rose-700'
+                        }`}>{verifyResult.message}</p>
+                        {verifyResult.is_superficial_failure && verifyResult.superficial_reason && (
+                          <p className={`text-xs mt-2 ${darkMode ? 'text-amber-300' : 'text-amber-600'}`}>
+                            <strong>Reason:</strong> {verifyResult.superficial_reason}
+                          </p>
+                        )}
                         {verifyResult.output && (
                           <details className="mt-3">
                             <summary className={`cursor-pointer text-sm ${theme.textMuted} hover:${theme.textHeading}`}>View Output</summary>

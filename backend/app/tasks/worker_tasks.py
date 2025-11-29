@@ -779,8 +779,24 @@ INSTRUCTIONS:
         db.add(test_result_claude)
         
         # Step 5: Determine if problem is accepted or rejected
-        if claude_failed >= 1:
-            # Claude failed at least 1 test - problem is challenging enough!
+        # IMPORTANT: Check for superficial failures (import errors, syntax errors)
+        # These don't count as "stumping" the model
+        is_superficial, superficial_reason = test_runner.is_superficial_failure(claude_output)
+        
+        if is_superficial:
+            # Superficial failure - model stumped due to formatting/import issues, not logic
+            logger.warning(f"⚠️ Superficial failure detected: {superficial_reason}")
+            print(f"⚠️ Superficial failure detected: {superficial_reason}", flush=True)
+            problem.status = ProblemStatus.REJECTED
+            problem.error_message = f"Superficial failure (not a valid stump): {superficial_reason}"
+            
+            # Add note to test result
+            claude_error_details["superficial_failure"] = True
+            claude_error_details["superficial_reason"] = superficial_reason
+            test_result_claude.error_details = claude_error_details
+            
+        elif claude_failed >= 1:
+            # Claude failed at least 1 test with genuine logic errors - problem is challenging enough!
             problem.status = ProblemStatus.ACCEPTED
             
             # Generate failure explanation for accepted problems
