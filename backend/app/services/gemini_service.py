@@ -592,7 +592,9 @@ CRITICAL REQUIREMENTS:
 3. Fix incorrect expected values in tests
 4. Ensure solution passes ALL tests
 5. Keep the same function signature
-6. Comments must look HUMAN-WRITTEN, not AI-generated"""
+6. Comments must look HUMAN-WRITTEN, not AI-generated
+7. NEVER use ambiguous variable names: l (looks like 1), O (looks like 0), I (looks like 1)
+   Use: length/lst/items instead of l, output/result instead of O, idx/index instead of I"""
 
         try:
             response = self.model.generate_content(prompt)

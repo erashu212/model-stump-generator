@@ -202,6 +202,10 @@ METADATA:
 3. 10+ tests in test.py with MINIMAL comments
 4. NO print, NO if __name__ in solution
 5. ORIGINAL problem, human-like writing throughout
+6. NEVER use ambiguous variable names: `l` (looks like 1), `O` (looks like 0), `I` (looks like 1)
+   - Use `length`, `lst`, `items` instead of `l`
+   - Use `output`, `result` instead of `O`
+   - Use `idx`, `index` instead of `I`
 
 === 🚨 CRITICAL: STUMP CLAUDE WITH TRICKY PROBLEMS 🚨 ===
 
@@ -371,7 +375,11 @@ METADATA:
 2. Named params: def solve(*, x: int) -> int
 3. 2-3 examples in problem.txt, 5-10 in test.py
 4. NO print, NO if __name__
-5. MINIMAL comments - human-like code"""
+5. MINIMAL comments - human-like code
+6. NEVER use ambiguous variable names: `l` (looks like 1), `O` (looks like 0), `I` (looks like 1)
+   - Use `length`, `lst`, `items` instead of `l`
+   - Use `output`, `result` instead of `O`
+   - Use `idx`, `index` instead of `I`"""
     
     return prompt
 
@@ -408,4 +416,5 @@ FAILURES:
 {test_output}
 
 Return ONLY fixed Python code. No explanations. Minimal comments.
-def solve(*, param: type) -> type - no print, no if __name__."""
+def solve(*, param: type) -> type - no print, no if __name__.
+NEVER use ambiguous variable names: l (looks like 1), O (looks like 0), I (looks like 1)."""
