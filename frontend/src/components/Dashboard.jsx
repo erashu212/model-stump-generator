@@ -98,8 +98,8 @@ function Dashboard() {
               stillRunning.push(taskId);
             }
           } catch (err) {
-            // Task not found, skip it
-            console.error('Saved task not found:', taskId, err);
+            // Task not found in DB - might be stale, remove it
+            console.warn('Saved task not found, removing:', taskId, err);
           }
         }
         
@@ -108,6 +108,8 @@ function Dashboard() {
         
         if (stillRunning.length === 0) {
           localStorage.removeItem('activeTasks');
+        } else {
+          localStorage.setItem('activeTasks', JSON.stringify(stillRunning));
         }
       }
     };
@@ -233,22 +235,30 @@ function Dashboard() {
     if (activeTasks.length === 0) return;
     
     const stillRunning = [];
+    const completed = [];
     
     for (const taskId of activeTasks) {
       try {
         const status = await getTaskStatus(taskId);
-        if (status.status !== 'completed' && status.status !== 'failed') {
+        if (status.status === 'completed' || status.status === 'failed') {
+          completed.push(taskId);
+        } else {
           stillRunning.push(taskId);
         }
       } catch (err) {
-        console.error('Failed to check task status:', taskId, err);
+        // If we can't get status, assume task is still running (don't drop it)
+        // This handles race conditions where task is created but not yet in DB
+        console.warn('Task status check failed, keeping task:', taskId, err);
+        stillRunning.push(taskId);
       }
     }
     
-    if (stillRunning.length !== activeTasks.length) {
+    // Only update if some tasks completed
+    if (completed.length > 0) {
       setActiveTasks(stillRunning);
       setGenerating(stillRunning.length > 0);
       loadProblems();
+      loadStats();
     }
   };
   
