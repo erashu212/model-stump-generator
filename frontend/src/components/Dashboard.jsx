@@ -24,14 +24,14 @@ function Dashboard() {
     hasPrev: false,
   });
   const [generating, setGenerating] = useState(() => {
-    // Check if there's a saved active task on load
-    const savedTask = localStorage.getItem('activeTask');
-    return !!savedTask;
+    // Check if there are saved active tasks on load
+    const savedTasks = localStorage.getItem('activeTasks');
+    return savedTasks ? JSON.parse(savedTasks).length > 0 : false;
   });
-  const [activeTask, setActiveTask] = useState(() => {
-    // Restore active task from localStorage
-    const savedTask = localStorage.getItem('activeTask');
-    return savedTask || null;
+  const [activeTasks, setActiveTasks] = useState(() => {
+    // Restore active tasks from localStorage (supports multiple)
+    const savedTasks = localStorage.getItem('activeTasks');
+    return savedTasks ? JSON.parse(savedTasks) : [];
   });
   const [selectedProblem, setSelectedProblem] = useState(null);
   const [fileContents, setFileContents] = useState({});
@@ -70,42 +70,45 @@ function Dashboard() {
     localStorage.setItem('theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
-  // Save/clear active task in localStorage
+  // Save/clear active tasks in localStorage
   useEffect(() => {
-    if (activeTask) {
-      localStorage.setItem('activeTask', activeTask);
+    if (activeTasks.length > 0) {
+      localStorage.setItem('activeTasks', JSON.stringify(activeTasks));
     } else {
-      localStorage.removeItem('activeTask');
+      localStorage.removeItem('activeTasks');
     }
-  }, [activeTask]);
+  }, [activeTasks]);
 
-  // Check if saved task is still running on mount
+  // Check if saved tasks are still running on mount
   useEffect(() => {
-    const checkSavedTask = async () => {
-      const savedTask = localStorage.getItem('activeTask');
-      if (savedTask) {
-        try {
-          const status = await getTaskStatus(savedTask);
-          if (status.status === 'completed' || status.status === 'failed') {
-            // Task is done, clear it
-            setActiveTask(null);
-            setGenerating(false);
-            localStorage.removeItem('activeTask');
-          } else {
-            // Task is still running, keep monitoring
-            setActiveTask(savedTask);
-            setGenerating(true);
+    const checkSavedTasks = async () => {
+      const savedTasks = localStorage.getItem('activeTasks');
+      if (savedTasks) {
+        const tasks = JSON.parse(savedTasks);
+        const stillRunning = [];
+        
+        for (const taskId of tasks) {
+          try {
+            const status = await getTaskStatus(taskId);
+            if (status.status !== 'completed' && status.status !== 'failed') {
+              // Task is still running
+              stillRunning.push(taskId);
+            }
+          } catch (err) {
+            // Task not found, skip it
+            console.error('Saved task not found:', taskId, err);
           }
-        } catch (err) {
-          // Task not found or error, clear it
-          console.error('Saved task not found:', err);
-          setActiveTask(null);
-          setGenerating(false);
-          localStorage.removeItem('activeTask');
+        }
+        
+        setActiveTasks(stillRunning);
+        setGenerating(stillRunning.length > 0);
+        
+        if (stillRunning.length === 0) {
+          localStorage.removeItem('activeTasks');
         }
       }
     };
-    checkSavedTask();
+    checkSavedTasks();
   }, []);
 
   // Initial load
@@ -131,16 +134,16 @@ function Dashboard() {
   
   // Poll for updates when generating
   useEffect(() => {
-    if (!activeTask) return;
+    if (activeTasks.length === 0) return;
     
     const interval = setInterval(() => {
-      checkTaskStatus();
+      checkAllTasksStatus();
       loadProblems();
       loadStats();
     }, 3000);
     
     return () => clearInterval(interval);
-  }, [activeTask]);
+  }, [activeTasks]);
 
   const loadProblems = async (pageNum = pagination.page, showLoader = false) => {
     try {
@@ -223,31 +226,58 @@ function Dashboard() {
     }
   };
 
-  const checkTaskStatus = async () => {
-    if (!activeTask) return;
-    try {
-      const status = await getTaskStatus(activeTask);
-      if (status.status === 'completed' || status.status === 'failed') {
-        setActiveTask(null);
-        setGenerating(false);
-        loadProblems();
+  const checkAllTasksStatus = async () => {
+    if (activeTasks.length === 0) return;
+    
+    const stillRunning = [];
+    
+    for (const taskId of activeTasks) {
+      try {
+        const status = await getTaskStatus(taskId);
+        if (status.status !== 'completed' && status.status !== 'failed') {
+          stillRunning.push(taskId);
+        }
+      } catch (err) {
+        console.error('Failed to check task status:', taskId, err);
       }
-    } catch (err) {
-      console.error('Failed to check task status:', err);
     }
+    
+    if (stillRunning.length !== activeTasks.length) {
+      setActiveTasks(stillRunning);
+      setGenerating(stillRunning.length > 0);
+      loadProblems();
+    }
+  };
+  
+  // Remove a specific task (when it completes)
+  const removeTask = (taskId) => {
+    setActiveTasks(prev => {
+      const updated = prev.filter(t => t !== taskId);
+      if (updated.length === 0) {
+        setGenerating(false);
+      }
+      return updated;
+    });
+  };
+  
+  // Add a new task
+  const addTask = (taskId) => {
+    setActiveTasks(prev => {
+      if (prev.includes(taskId)) return prev;
+      return [...prev, taskId];
+    });
+    setGenerating(true);
   };
 
   const handleGenerate = async () => {
     try {
-      setGenerating(true);
       const response = await generateProblems(
         formData.problemCount,
         formData.codeGenRatio
       );
-      setActiveTask(response.task_id);
+      addTask(response.task_id);
     } catch (err) {
       console.error('Failed to generate problems:', err);
-      setGenerating(false);
     }
   };
 
@@ -259,13 +289,11 @@ function Dashboard() {
     }
     
     try {
-      setGenerating(true);
       const response = await retryProblem(problemId);
-      setActiveTask(response.task_id);
+      addTask(response.task_id);
     } catch (err) {
       console.error('Failed to retry problem:', err);
       alert(`❌ Failed to retry problem: ${err.response?.data?.detail || err.message}`);
-      setGenerating(false);
     }
   };
 
@@ -550,20 +578,44 @@ function Dashboard() {
           </div>
         </header>
 
-        {/* Progress Tracker - Compact Banner */}
-        {generating && activeTask && (
-          <div className={`mx-6 mt-4 ${darkMode ? 'bg-gradient-to-r from-slate-800 to-slate-700' : 'bg-gradient-to-r from-blue-50 to-indigo-50'} border ${theme.border} rounded-xl overflow-hidden shadow-lg`}>
-            <ProgressTracker 
-              taskId={activeTask} 
-              onComplete={() => {
-                setGenerating(false);
-                setActiveTask(null);
-                loadProblems();
-                loadStats();
-              }}
-              darkMode={darkMode}
-              compact={true}
-            />
+        {/* Progress Trackers - Support Multiple Tasks */}
+        {generating && activeTasks.length > 0 && (
+          <div className="mx-6 mt-4 space-y-3">
+            {activeTasks.length > 1 && (
+              <div className={`flex items-center gap-2 px-4 py-2 ${darkMode ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'} rounded-lg text-sm font-medium`}>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                </svg>
+                {activeTasks.length} tasks running in parallel
+              </div>
+            )}
+            {activeTasks.map((taskId, index) => (
+              <div 
+                key={taskId} 
+                className={`${darkMode ? 'bg-gradient-to-r from-slate-800 to-slate-700' : 'bg-gradient-to-r from-blue-50 to-indigo-50'} border ${theme.border} rounded-xl overflow-hidden shadow-lg`}
+              >
+                {activeTasks.length > 1 && (
+                  <div className={`px-4 py-2 border-b ${theme.border} flex items-center justify-between`}>
+                    <span className={`text-xs font-semibold ${theme.textMuted}`}>
+                      Task {index + 1} of {activeTasks.length}
+                    </span>
+                    <span className={`text-xs font-mono ${theme.textMuted}`}>
+                      {taskId.slice(0, 8)}...
+                    </span>
+                  </div>
+                )}
+                <ProgressTracker 
+                  taskId={taskId} 
+                  onComplete={() => {
+                    removeTask(taskId);
+                    loadProblems();
+                    loadStats();
+                  }}
+                  darkMode={darkMode}
+                  compact={true}
+                />
+              </div>
+            ))}
           </div>
         )}
 
@@ -655,7 +707,7 @@ function Dashboard() {
         </div>
 
         {/* Table */}
-        <div className={`flex-1 px-6 pb-6 overflow-hidden ${generating && activeTask ? 'min-h-0' : ''}`}>
+        <div className={`flex-1 px-6 pb-6 overflow-hidden ${generating && activeTasks.length > 0 ? 'min-h-0' : ''}`}>
           <div className={`h-full ${theme.bgCard} border ${theme.border} rounded-xl overflow-hidden flex flex-col shadow-sm`}>
             {loading && isInitialLoad ? (
               <div className="flex-1 flex justify-center items-center">
@@ -1215,18 +1267,16 @@ function Dashboard() {
                         {verifying ? (<><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div> Running...</>) : '🧪 Run Tests'}
                       </button>
                       
-                      {verifyResult && !verifyResult.success && (
+                      {verifyResult && !verifyResult.success && !verifyResult.is_superficial_failure && (
                         <button
                           onClick={async () => {
                             if (!confirm('Generate a harder version?')) return;
                             try {
-                              setGenerating(true);
                               const result = await increaseComplexity(selectedProblem.id, verifyCode);
-                              setActiveTask(result.task_id);
+                              addTask(result.task_id);
                               setDrawerOpen(false);
                             } catch (err) {
                               alert('Error: ' + (err.response?.data?.detail || err.message));
-                              setGenerating(false);
                             }
                           }}
                           className={`px-4 py-3 rounded-xl transition-all font-semibold ${darkMode ? 'bg-orange-500/20 hover:bg-orange-500/30 text-orange-400 border border-orange-500/30' : 'bg-orange-100 hover:bg-orange-200 text-orange-700 border border-orange-200'}`}
