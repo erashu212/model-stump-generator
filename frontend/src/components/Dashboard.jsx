@@ -50,6 +50,9 @@ function Dashboard() {
   // Failure Explanation state
   const [generatingExplanation, setGeneratingExplanation] = useState(false);
   
+  // Progress tracker expanded state
+  const [progressExpanded, setProgressExpanded] = useState(true);
+  
   const [formData, setFormData] = useState({
     problemCount: 3,
     codeGenRatio: 1,
@@ -578,44 +581,76 @@ function Dashboard() {
           </div>
         </header>
 
-        {/* Progress Trackers - Support Multiple Tasks */}
+        {/* Progress Trackers - Compact collapsible area */}
         {generating && activeTasks.length > 0 && (
-          <div className="mx-6 mt-4 space-y-3">
-            {activeTasks.length > 1 && (
-              <div className={`flex items-center gap-2 px-4 py-2 ${darkMode ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'} rounded-lg text-sm font-medium`}>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+          <div className={`mx-6 mt-4 ${darkMode ? 'bg-slate-800/50' : 'bg-blue-50/50'} border ${theme.border} rounded-xl overflow-hidden`}>
+            {/* Header - always visible */}
+            <div 
+              className={`px-4 py-3 flex items-center justify-between cursor-pointer ${darkMode ? 'hover:bg-slate-700/50' : 'hover:bg-blue-100/50'} transition-colors`}
+              onClick={() => setProgressExpanded(!progressExpanded)}
+            >
+              <div className="flex items-center gap-3">
+                <div className="relative">
+                  <div className={`w-6 h-6 border-2 ${darkMode ? 'border-slate-600' : 'border-gray-300'} border-t-blue-500 rounded-full animate-spin`} />
+                </div>
+                <div>
+                  <span className={`font-semibold ${theme.textHeading}`}>
+                    {activeTasks.length} task{activeTasks.length > 1 ? 's' : ''} running
+                  </span>
+                  <span className={`ml-2 text-sm ${theme.textMuted}`}>
+                    (click to {progressExpanded ? 'collapse' : 'expand'})
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className={`px-3 py-1 rounded-full text-xs font-semibold ${darkMode ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-600'}`}>
+                  In Progress
+                </div>
+                <svg 
+                  className={`w-5 h-5 ${theme.textMuted} transition-transform ${progressExpanded ? 'rotate-180' : ''}`} 
+                  fill="none" 
+                  stroke="currentColor" 
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
-                {activeTasks.length} tasks running in parallel
+              </div>
+            </div>
+            
+            {/* Expandable content - limited height with scroll */}
+            {progressExpanded && (
+              <div className={`border-t ${theme.border} max-h-64 overflow-y-auto`}>
+                <div className="p-3 space-y-2">
+                  {activeTasks.map((taskId, index) => (
+                    <div 
+                      key={taskId} 
+                      className={`${darkMode ? 'bg-slate-700/50' : 'bg-white'} border ${theme.border} rounded-lg overflow-hidden`}
+                    >
+                      {activeTasks.length > 1 && (
+                        <div className={`px-3 py-1.5 border-b ${theme.border} flex items-center justify-between ${darkMode ? 'bg-slate-800/50' : 'bg-gray-50'}`}>
+                          <span className={`text-xs font-semibold ${theme.textMuted}`}>
+                            Task {index + 1} of {activeTasks.length}
+                          </span>
+                          <span className={`text-xs font-mono ${theme.textMuted}`}>
+                            {taskId.slice(0, 8)}...
+                          </span>
+                        </div>
+                      )}
+                      <ProgressTracker 
+                        taskId={taskId} 
+                        onComplete={() => {
+                          removeTask(taskId);
+                          loadProblems();
+                          loadStats();
+                        }}
+                        darkMode={darkMode}
+                        compact={true}
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
-            {activeTasks.map((taskId, index) => (
-              <div 
-                key={taskId} 
-                className={`${darkMode ? 'bg-gradient-to-r from-slate-800 to-slate-700' : 'bg-gradient-to-r from-blue-50 to-indigo-50'} border ${theme.border} rounded-xl overflow-hidden shadow-lg`}
-              >
-                {activeTasks.length > 1 && (
-                  <div className={`px-4 py-2 border-b ${theme.border} flex items-center justify-between`}>
-                    <span className={`text-xs font-semibold ${theme.textMuted}`}>
-                      Task {index + 1} of {activeTasks.length}
-                    </span>
-                    <span className={`text-xs font-mono ${theme.textMuted}`}>
-                      {taskId.slice(0, 8)}...
-                    </span>
-                  </div>
-                )}
-                <ProgressTracker 
-                  taskId={taskId} 
-                  onComplete={() => {
-                    removeTask(taskId);
-                    loadProblems();
-                    loadStats();
-                  }}
-                  darkMode={darkMode}
-                  compact={true}
-                />
-              </div>
-            ))}
           </div>
         )}
 
