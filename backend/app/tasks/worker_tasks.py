@@ -613,23 +613,34 @@ INSTRUCTIONS:
                             print(f"⚠️ Could not apply semantic fix: {fix_error}", flush=True)
                             semantic_passed = True  # Accept with warnings
                     else:
-                        # Max retries reached - accept with warnings but document it
-                        logger.warning(f"⚠️ Max semantic retries reached, accepting with warnings")
-                        print(f"⚠️ Max semantic retries reached, accepting with warnings", flush=True)
+                        # Max retries reached - REJECT problem due to unfixed critical issues
+                        logger.warning(f"❌ Max semantic retries reached, REJECTING due to {len(critical_sem_issues)} critical issues")
+                        print(f"❌ Max semantic retries reached, REJECTING due to {len(critical_sem_issues)} critical issues", flush=True)
                         
                         # Add final summary showing unfixed issues
-                        final_summary = f"\n\n{'='*60}\n⚠️ FINAL STATUS: ACCEPTED WITH WARNINGS\n{'='*60}\n"
+                        final_summary = f"\n\n{'='*60}\n❌ FINAL STATUS: REJECTED - UNFIXED CRITICAL ISSUES\n{'='*60}\n"
                         final_summary += f"Max retries ({max_semantic_retries}) reached.\n"
                         final_summary += f"Remaining critical issues: {len(critical_sem_issues)}\n"
                         final_summary += f"Remaining warnings: {len(warning_issues)}\n"
-                        final_summary += f"\n⚠️ The following issues could NOT be fixed:\n"
+                        final_summary += f"\n❌ The following CRITICAL issues could NOT be fixed:\n"
                         for issue in critical_sem_issues[:5]:
-                            final_summary += f"  🔴 {issue.get('message', 'Unknown issue')[:100]}...\n"
+                            final_summary += f"  🔴 {issue.get('message', 'Unknown issue')[:200]}\n"
                         
                         existing_report = sem_report_path.read_text(encoding='utf-8') if sem_report_path.exists() else ""
                         sem_report_path.write_text(existing_report + final_summary, encoding='utf-8')
                         
-                        semantic_passed = True
+                        # REJECT the problem - critical issues make it unreliable
+                        problem.status = ProblemStatus.REJECTED
+                        problem.error_message = f"Semantic validation failed: {len(critical_sem_issues)} critical issues unfixed after {max_semantic_retries} retries"
+                        db.commit()
+                        
+                        update_task_completion(task_id, completed=False, failed=True)
+                        return {
+                            "success": False,
+                            "error": f"Semantic validation failed: {critical_sem_issues[0].get('message', 'Unknown issue')[:100]}",
+                            "problem_id": problem.id,
+                            "subdomain": subdomain
+                        }
                         
             except Exception as sem_error:
                 logger.warning(f"⚠️ Semantic validation error: {sem_error}")
