@@ -55,7 +55,7 @@ function Dashboard() {
   
   const [formData, setFormData] = useState({
     problemCount: 3,
-    codeGenRatio: 1,
+    codeGenRatio: 0.7,  // 70% code-generation, 30% self-repair
   });
   
   // Table filters
