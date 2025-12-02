@@ -207,50 +207,107 @@ METADATA:
    - Use `output`, `result` instead of `O`
    - Use `idx`, `index` instead of `I`
 
-=== 🚨 CRITICAL: STUMP CLAUDE WITH TRICKY PROBLEMS 🚨 ===
+=== 🚨 CRITICAL: QUALITY REQUIREMENTS 🚨 ===
 
-Claude Sonnet 4.5 is good at standard algorithms. Stump it with TRICKY problems, not complex ones.
+⚠️ YOUR PROBLEM WILL BE REJECTED IF:
+1. Complexity comes from narrative/story instead of algorithm
+2. Test cases have incorrect expected values
+3. Solution has extra logic not required by problem statement
 
-⚠️ IMPORTANT: Your golden solution MUST BE 100% CORRECT. If you can't solve it, don't generate it.
+=== ALGORITHMIC COMPLEXITY (NOT NARRATIVE COMPLEXITY) ===
 
-HOW TO STUMP CLAUDE (while keeping solution simple):
+❌ BAD: Artificial complexity from story/narrative
+- "You are a warehouse manager tracking zones..." (then trivial greedy)
+- Long backstory that adds nothing to the algorithm
+- Describing a simple algorithm as having a "catch" when it doesn't
 
-1. **Misleading Problem Description**
-   - Problem sounds like greedy but needs DP
-   - Problem sounds like BFS but needs Dijkstra
-   - Obvious O(n²) approach exists but TLEs
+✅ GOOD: Real algorithmic complexity
+- Problem requires non-trivial algorithmic insight
+- Difficulty comes from the algorithm, not the story
+- Concise problem statement, complex solution
 
-2. **Tricky Edge Cases Claude Misses**
-   - Empty input returns non-obvious value (not 0 or -1)
-   - Single element has special behavior
-   - Negative numbers change the logic
-   - Integer overflow at boundaries
-   - Off-by-one in ranges (inclusive vs exclusive)
+PROBLEM STATEMENT RULES:
+- MAX 2-3 short paragraphs for the problem description
+- NO unnecessary narrative framing
+- State the algorithmic task directly
+- Complexity must come from ALGORITHM, not from reading comprehension
 
-3. **Hidden Constraints**
-   - Must handle duplicates specially
-   - Order matters when it seems it shouldn't
-   - Floating point precision issues
-   - Modulo with negative numbers
+=== TEST CASE CORRECTNESS (VERIFY EVERY EXPECTED VALUE) ===
 
-4. **Counter-Examples to Greedy**
-   - Local optimum ≠ global optimum
-   - Greedy works for examples but fails on hidden test
+🚨 BEFORE WRITING EACH TEST CASE:
+1. Manually trace through the algorithm with the input
+2. Calculate the expected output step by step
+3. VERIFY the expected value is mathematically correct
 
-DIFFICULTY: Medium-Hard (Codeforces 1400-1700)
-- NOT super complex algorithms
-- BUT with tricky edge cases and non-obvious logic
+❌ BAD: Incorrect expected values
+```python
+def test_alternating(self):
+    # WRONG: didn't actually compute this
+    self.assertEqual(solve(deltas=[1, -2, 1, -2, 1, -2]), 0)  # Actually should be 1!
+```
+
+✅ GOOD: Verified expected values
+```python
+def test_alternating(self):
+    # deltas=[1, -2, 1, -2, 1, -2]
+    # cumsum: 1, -1, 0 <- hits zero at index 2, count=1
+    # remaining: [-2, 1, -2], cumsum: -2, -1, -3, never hits 0
+    # Answer: 1
+    self.assertEqual(solve(deltas=[1, -2, 1, -2, 1, -2]), 1)
+```
+
+=== SOLUTION MUST MATCH PROBLEM EXACTLY ===
+
+❌ BAD: Solution has extra logic not in problem statement
+```python
+def solve(*, deltas: List[int]) -> int:
+    zones = count_zones(deltas)
+    # Extra logic: return 0 if final sum != 0 (NOT IN PROBLEM!)
+    if sum(deltas) != 0:
+        return 0
+    return zones
+```
+
+✅ GOOD: Solution implements exactly what problem asks
+```python
+def solve(*, deltas: List[int]) -> int:
+    # Greedy zone counting - exactly as specified
+    zones = 0
+    running_sum = 0
+    for delta in deltas:
+        running_sum += delta
+        if running_sum == 0:
+            zones += 1
+    return zones
+```
+
+SOLUTION RULES:
+- Implement EXACTLY what the problem statement asks
+- NO extra conditions or edge case handling not mentioned in problem
+- NO "Required Code Adjustment" or similar comments adding extra logic
+- If problem says "count X", just count X - don't add extra validation
+
+=== DIFFICULTY: GENUINE ALGORITHMIC CHALLENGE ===
+
+Target: Codeforces 1400-1700 (Medium-Hard)
+
+The difficulty should come from:
+✅ Non-obvious algorithmic insight required
+✅ Tricky edge cases in the algorithm itself
+✅ Optimization from O(n²) to O(n log n) or O(n)
+✅ DP state that's not immediately obvious
+
+NOT from:
+❌ Long problem statements
+❌ Confusing narrative
+❌ Simple algorithm dressed up as complex
+❌ Extra validation logic in solution
 
 YOUR SOLUTION MUST:
-✅ Be 100% correct (test it mentally)
-✅ Pass ALL edge cases you create
-✅ Use standard algorithms (DP, graphs, etc.)
-✅ Have a non-obvious trick that Claude might miss
-
-DON'T CREATE:
-❌ Problems requiring advanced data structures (segment trees, etc.)
-❌ Problems you can't solve yourself
-❌ Problems with complex math (FFT, number theory proofs)"""
+✅ Be 100% correct (verify every test case manually)
+✅ Implement EXACTLY what the problem asks (no extra logic)
+✅ Have genuine algorithmic complexity
+✅ Pass ALL tests with verified expected values"""
     
     return prompt
 
@@ -379,7 +436,14 @@ METADATA:
 6. NEVER use ambiguous variable names: `l` (looks like 1), `O` (looks like 0), `I` (looks like 1)
    - Use `length`, `lst`, `items` instead of `l`
    - Use `output`, `result` instead of `O`
-   - Use `idx`, `index` instead of `I`"""
+   - Use `idx`, `index` instead of `I`
+
+=== 🚨 CRITICAL: QUALITY REQUIREMENTS 🚨 ===
+
+1. **TEST CASE CORRECTNESS**: Manually verify EVERY expected value before writing
+2. **SOLUTION MATCHES PROBLEM**: No extra logic not mentioned in problem statement
+3. **ALGORITHMIC COMPLEXITY**: Difficulty from algorithm, not narrative/story
+4. **CONCISE PROBLEM STATEMENT**: Max 2-3 paragraphs, no unnecessary framing"""
     
     return prompt
 
@@ -417,4 +481,8 @@ FAILURES:
 
 Return ONLY fixed Python code. No explanations. Minimal comments.
 def solve(*, param: type) -> type - no print, no if __name__.
-NEVER use ambiguous variable names: l (looks like 1), O (looks like 0), I (looks like 1)."""
+
+CRITICAL RULES:
+- NEVER use ambiguous variable names: l (looks like 1), O (looks like 0), I (looks like 1)
+- Solution must implement EXACTLY what problem asks (no extra logic)
+- Verify test expected values are mathematically correct"""

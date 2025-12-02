@@ -473,12 +473,15 @@ FIXED_TESTS:
 CRITICAL REQUIREMENTS:
 1. Add missing constraints to problem statement (input ranges, types, edge cases)
 2. Fix any algorithm bugs in solution
-3. Fix incorrect expected values in tests
+3. Fix incorrect expected values in tests - VERIFY EACH ONE MANUALLY
 4. Ensure solution passes ALL tests
 5. Keep the same function signature
 6. Comments must look HUMAN-WRITTEN, not AI-generated
 7. NEVER use ambiguous variable names: l (looks like 1), O (looks like 0), I (looks like 1)
-   Use: length/lst/items instead of l, output/result instead of O, idx/index instead of I"""
+   Use: length/lst/items instead of l, output/result instead of O, idx/index instead of I
+8. Solution must implement EXACTLY what problem asks - NO extra logic not in problem statement
+9. Problem complexity must come from ALGORITHM, not from narrative/story framing
+10. Problem statement should be CONCISE (max 2-3 paragraphs) - remove unnecessary narrative"""
 
         try:
             response = self.client.messages.create(
