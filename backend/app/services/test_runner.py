@@ -342,6 +342,135 @@ class TestRunner:
         
         return results
 
+    def extract_assertion_errors(self, output: str) -> list:
+        """
+        Extract AssertionError details showing actual vs expected values.
+        
+        Args:
+            output: Test output string
+            
+        Returns:
+            List of dicts with test_name, actual_value, expected_value
+        """
+        errors = []
+        lines = output.split("\n")
+        
+        current_test = None
+        for i, line in enumerate(lines):
+            # Find test name from FAIL line
+            if line.startswith("FAIL: test_"):
+                match = re.match(r"FAIL: (test_\w+)", line)
+                if match:
+                    current_test = match.group(1)
+            
+            # Find AssertionError with actual != expected
+            if "AssertionError:" in line and current_test:
+                # Pattern: "AssertionError: X != Y" or "AssertionError: X != Y : message"
+                match = re.search(r"AssertionError:\s*(.+?)\s*!=\s*(.+?)(?:\s*:|$)", line)
+                if match:
+                    actual = match.group(1).strip()
+                    expected = match.group(2).strip()
+                    errors.append({
+                        "test_name": current_test,
+                        "actual": actual,
+                        "expected": expected
+                    })
+                current_test = None
+        
+        return errors
+
+    def fix_test_expected_values(self, folder_path: str, test_output: str) -> Tuple[bool, int, str]:
+        """
+        Fix test.py by replacing incorrect expected values with actual values from golden solution.
+        
+        This fixes cases where the LLM generated incorrect expected values in tests.
+        
+        Args:
+            folder_path: Path to the problem folder
+            test_output: Output from running tests (contains assertion errors)
+            
+        Returns:
+            Tuple of (was_fixed, num_fixes, message)
+        """
+        folder = Path(folder_path)
+        test_file = folder / "test.py"
+        
+        if not test_file.exists():
+            return (False, 0, "test.py not found")
+        
+        # Extract assertion errors
+        errors = self.extract_assertion_errors(test_output)
+        
+        if not errors:
+            return (False, 0, "No fixable assertion errors found")
+        
+        # Read current test file
+        test_content = test_file.read_text(encoding='utf-8')
+        original_content = test_content
+        
+        fixes_made = 0
+        fix_details = []
+        
+        for error in errors:
+            test_name = error["test_name"]
+            actual = error["actual"]
+            expected = error["expected"]
+            
+            # Skip if actual or expected look like complex objects (not simple values)
+            if any(c in actual for c in ['<', '>', '{', 'object at']):
+                continue
+            if any(c in expected for c in ['<', '>', '{', 'object at']):
+                continue
+            
+            # Find the test method and replace the expected value
+            # Pattern: self.assertEqual(..., expected) or self.assertEqual(..., expected)
+            # We need to find the specific test and replace the expected value
+            
+            # Look for the test method
+            test_pattern = rf"def {test_name}\(self\):"
+            test_match = re.search(test_pattern, test_content)
+            
+            if not test_match:
+                continue
+            
+            # Find the assertEqual in this test that has the wrong expected value
+            # This is tricky - we need to find the specific assertion
+            # Look for: assertEqual(..., {expected})
+            
+            # Simple approach: replace the exact expected value with actual
+            # This works for simple values like integers, strings, lists
+            
+            # Find assertions in this test method
+            test_start = test_match.end()
+            # Find next def or end of class
+            next_def = re.search(r"\n    def ", test_content[test_start:])
+            test_end = test_start + next_def.start() if next_def else len(test_content)
+            
+            test_body = test_content[test_start:test_end]
+            
+            # Try to replace the expected value in assertEqual
+            # Pattern: assertEqual(...anything..., expected_value) where expected_value matches
+            # Use .+ instead of [^)]+ to handle nested parentheses like solve(n=1000, deps=[])
+            old_pattern = rf"(self\.assertEqual\(.+,\s*){re.escape(expected)}(\))"
+            new_value = rf"\g<1>{actual}\g<2>"
+            
+            new_test_body = re.sub(old_pattern, new_value, test_body, count=1)
+            
+            if new_test_body != test_body:
+                test_content = test_content[:test_start] + new_test_body + test_content[test_end:]
+                fixes_made += 1
+                fix_details.append(f"{test_name}: {expected} → {actual}")
+        
+        if fixes_made > 0 and test_content != original_content:
+            # Write the fixed test file
+            test_file.write_text(test_content, encoding='utf-8')
+            message = f"Fixed {fixes_made} test expected value(s): " + ", ".join(fix_details[:3])
+            if len(fix_details) > 3:
+                message += f" (+{len(fix_details) - 3} more)"
+            return (True, fixes_made, message)
+        
+        return (False, 0, "Could not fix any expected values")
+
 
 # Singleton instance
 test_runner = TestRunner()

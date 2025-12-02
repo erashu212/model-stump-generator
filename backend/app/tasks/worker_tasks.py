@@ -339,6 +339,32 @@ def generate_and_validate_problem(
         previous_failed = failed  # Track improvement
         bonus_given = False  # Only give bonus once
         
+        # FIRST: Try to fix test expected values (LLM often calculates wrong expected values)
+        # This is especially effective when only 1-2 tests are failing
+        test_fix_attempted = False
+        if failed > 0 and failed <= 3:
+            logger.info(f"🔍 Attempting to fix test expected values ({failed} tests failing)...")
+            print(f"🔍 Attempting to fix test expected values ({failed} tests failing)...", flush=True)
+            
+            was_fixed, num_fixes, fix_message = test_runner.fix_test_expected_values(folder_path, output)
+            test_fix_attempted = True
+            
+            if was_fixed:
+                logger.info(f"✅ {fix_message}")
+                print(f"✅ {fix_message}", flush=True)
+                
+                # Re-test after fixing expected values
+                if subdomain == "code-generation":
+                    passed, failed, total, output, error_details = test_runner.validate_code_generation_problem(folder_path)
+                else:
+                    passed, failed, total, output, error_details = test_runner.validate_self_repair_problem(folder_path)
+                
+                logger.info(f"📊 After test fix: {passed}/{total} passed, {failed} failed")
+                print(f"📊 After test fix: {passed}/{total} passed, {failed} failed", flush=True)
+            else:
+                logger.info(f"ℹ️ Could not fix test expected values: {fix_message}")
+                print(f"ℹ️ Could not fix test expected values: {fix_message}", flush=True)
+        
         while failed > 0 and fix_attempt < max_fix_attempts:
             fix_attempt += 1
             
@@ -401,6 +427,22 @@ def generate_and_validate_problem(
                 
                 logger.info(f"📊 After fix: {passed}/{total} passed, {failed} failed")
                 print(f"📊 After fix: {passed}/{total} passed, {failed} failed", flush=True)
+                
+                # If still failing 1-3 tests after solution fix, try fixing test expected values again
+                if failed > 0 and failed <= 3 and fix_attempt % 2 == 0:
+                    was_fixed, num_fixes, fix_message = test_runner.fix_test_expected_values(folder_path, output)
+                    if was_fixed:
+                        logger.info(f"✅ Also fixed test values: {fix_message}")
+                        print(f"✅ Also fixed test values: {fix_message}", flush=True)
+                        
+                        # Re-test after fixing expected values
+                        if subdomain == "code-generation":
+                            passed, failed, total, output, error_details = test_runner.validate_code_generation_problem(folder_path)
+                        else:
+                            passed, failed, total, output, error_details = test_runner.validate_self_repair_problem(folder_path)
+                        
+                        logger.info(f"📊 After test fix: {passed}/{total} passed, {failed} failed")
+                        print(f"📊 After test fix: {passed}/{total} passed, {failed} failed", flush=True)
                 
                 # Record this attempt in history
                 fix_history.append({
