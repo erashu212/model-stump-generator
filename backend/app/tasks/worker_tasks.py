@@ -445,6 +445,23 @@ def generate_and_validate_problem(
                 "subdomain": subdomain
             }
         
+        # CRITICAL: Check that we actually have enough tests!
+        MIN_TESTS_REQUIRED = 5
+        if total < MIN_TESTS_REQUIRED:
+            logger.error(f"❌ Not enough tests! Found {total}, need at least {MIN_TESTS_REQUIRED}")
+            print(f"❌ Not enough tests! Found {total}, need at least {MIN_TESTS_REQUIRED}", flush=True)
+            problem.status = ProblemStatus.FAILED
+            problem.error_message = f"Not enough tests: {total} found, need at least {MIN_TESTS_REQUIRED}"
+            db.commit()
+            
+            update_task_completion(task_id, completed=False, failed=True)
+            return {
+                "success": False,
+                "error": f"Not enough tests: {total} found, need at least {MIN_TESTS_REQUIRED}",
+                "problem_id": problem.id,
+                "subdomain": subdomain
+            }
+        
         logger.info(f"✅ Golden solution PASSED all {total} tests")
         print(f"✅ Golden solution PASSED all {total} tests", flush=True)
         update_task_progress(task_id, 70, "✅ Golden solution passed all tests!", 
