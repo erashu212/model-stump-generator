@@ -779,9 +779,9 @@ INSTRUCTIONS:
         db.add(test_result_claude)
         
         # Step 5: Determine if problem is accepted or rejected
-        # IMPORTANT: Check for superficial failures (import errors, syntax errors)
+        # IMPORTANT: Check for superficial failures (import errors, syntax errors, timeouts)
         # These don't count as "stumping" the model
-        is_superficial, superficial_reason = test_runner.is_superficial_failure(claude_output)
+        is_superficial, superficial_reason = test_runner.is_superficial_failure(claude_output, claude_error_details)
         
         if is_superficial:
             # Superficial failure - model stumped due to formatting/import issues, not logic

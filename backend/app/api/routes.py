@@ -686,8 +686,8 @@ async def verify_response(
         problem.folder_path, code
     )
     
-    # Check for superficial failures (import errors, syntax errors, etc.)
-    is_superficial, superficial_reason = test_runner.is_superficial_failure(output)
+    # Check for superficial failures (import errors, syntax errors, timeouts, etc.)
+    is_superficial, superficial_reason = test_runner.is_superficial_failure(output, error_details)
     
     # Extract individual test results
     test_results = test_runner.extract_all_test_results(output)

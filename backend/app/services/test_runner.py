@@ -164,9 +164,9 @@ class TestRunner:
 
         return "\n".join(error_lines[:50])  # Limit to first 50 lines
 
-    def is_superficial_failure(self, output: str) -> Tuple[bool, str]:
+    def is_superficial_failure(self, output: str, error_details: Dict[str, Any] = None) -> Tuple[bool, str]:
         """
-        Check if test failure is superficial (import errors, syntax errors, etc.)
+        Check if test failure is superficial (import errors, syntax errors, timeouts, etc.)
         rather than a genuine logic failure.
         
         Superficial failures include:
@@ -175,16 +175,26 @@ class TestRunner:
         - NameError: name 'xxx' is not defined
         - ModuleNotFoundError
         - IndentationError
+        - TimeoutError (infinite loop or exponential complexity)
         
-        These don't count as "stumping" the model - they're just formatting issues.
+        These don't count as "stumping" the model - they're just formatting/performance issues.
         
         Args:
             output: Test output string
+            error_details: Optional error details dict from test run
             
         Returns:
             Tuple of (is_superficial, reason)
         """
         output_lower = output.lower()
+        
+        # Check for timeout errors
+        if "timed out" in output_lower or "timeout" in output_lower:
+            return (True, "Timeout - model's code has infinite loop or exponential time complexity")
+        
+        # Check error_details for timeout
+        if error_details and error_details.get("error") == "TimeoutError":
+            return (True, "Timeout - model's code has infinite loop or exponential time complexity")
         
         # Check for import errors (missing solve function, wrong function name)
         if "importerror: cannot import name" in output_lower:
@@ -223,6 +233,14 @@ class TestRunner:
             # Check if it's at import time (superficial) vs runtime (legitimate)
             if "in <module>" in output_lower:
                 return (True, "NameError at module level - missing definition")
+        
+        # Check for RecursionError (infinite recursion)
+        if "recursionerror:" in output_lower or "maximum recursion depth exceeded" in output_lower:
+            return (True, "RecursionError - model's code has infinite recursion")
+        
+        # Check for MemoryError (excessive memory usage)
+        if "memoryerror:" in output_lower:
+            return (True, "MemoryError - model's code uses excessive memory")
         
         return (False, "")
 
