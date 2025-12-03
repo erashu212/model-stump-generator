@@ -17,34 +17,200 @@ def get_code_generation_prompt(validation_feedback: str = "") -> str:
     
     import random
     
-    # BALANCED categories - hard enough to stump Claude but LLM can solve correctly
-    # Focus on TRICKY problems, not complex data structures
+    # DIVERSE categories - covers many algorithmic domains to stump Claude
+    # Each category targets specific weaknesses or edge cases
     categories = [
+        # === DP Variants ===
         "DP with Non-Obvious State",
+        "DP with Bitmask on Subsets",
+        "DP on Trees (Rerooting)",
+        "DP with Digit Constraints",
+        "DP with Matrix Exponentiation",
+        "DP on DAG with Longest Path",
+        "Knapsack with Exact Capacity",
+        "LCS/LIS with Recovery",
+        
+        # === Greedy Traps ===
         "Greedy with Counter-Example Trap",
+        "Greedy vs DP Decision",
+        "Exchange Argument Proof Required",
+        "Scheduling with Deadlines",
+        
+        # === Graph Algorithms ===
         "Graph with Hidden Edge Cases",
+        "DFS/BFS with State Tracking",
+        "Shortest Path with Negative Weights",
+        "Shortest Path with K Stops",
+        "Cycle Detection with Back-Edge",
+        "Strongly Connected Components",
+        "Bridges and Articulation Points",
+        "Bipartite Matching",
+        "Euler Path/Circuit",
+        "Minimum Spanning Tree Variants",
+        
+        # === Tree Algorithms ===
+        "LCA with Binary Lifting",
+        "Tree Diameter and Center",
+        "Heavy-Light Decomposition",
+        "Centroid Decomposition",
+        "Tree DP with Subtree Aggregation",
+        
+        # === Math & Number Theory ===
         "Math with Overflow/Modulo Traps",
+        "Prime Sieve with Factorization",
+        "GCD/LCM with Large Numbers",
+        "Modular Inverse and Division",
+        "Chinese Remainder Theorem",
+        "Combinatorics with nCr Modulo",
+        "Probability and Expected Value",
+        "Numerical Precision Traps",
+        
+        # === String Algorithms ===
         "String with Boundary Tricks",
+        "KMP/Z-Function Pattern Match",
+        "Rolling Hash with Collision",
+        "Suffix Array Construction",
+        "Palindrome with Manacher",
+        "Trie with Deletion",
+        
+        # === Array Techniques ===
         "Array with Off-by-One Traps",
+        "Prefix Sum with Negative Numbers",
+        "Difference Array Updates",
+        "Kadane with Constraints",
+        "Subarray Sum Equals K",
+        "Majority Element Variants",
+        
+        # === Search & Sort ===
         "Binary Search on Answer",
+        "Binary Search on Floating Point",
+        "Ternary Search for Unimodal",
+        "Merge Sort with Inversion Count",
+        "Quick Select for Kth Element",
+        
+        # === Two Pointers & Windows ===
         "Two Pointers with Edge Cases",
         "Sliding Window with Tricky Reset",
-        "DFS/BFS with State Tracking",
-        "Interval Scheduling with Conflicts",
-        "Prefix Sum with Negative Numbers",
+        "Sliding Window Maximum/Minimum",
+        "Three Pointers Technique",
+        
+        # === Advanced Data Structures ===
         "Monotonic Stack/Queue",
         "Union-Find with Path Compression Edge Cases",
+        "Union-Find with Weighted Edges",
+        "Segment Tree with Lazy Propagation",
+        "Fenwick Tree Range Updates",
+        "Sparse Table for RMQ",
+        "Treap or Skip List",
+        
+        # === Bit Manipulation ===
+        "Bit Manipulation XOR Tricks",
+        "Bitwise Subset Enumeration",
+        "Finding Missing/Duplicate with XOR",
+        "Gray Code Generation",
+        
+        # === Graph Flow & Matching ===
         "Topological Sort with Cycle Detection",
+        "Interval Scheduling with Conflicts",
+        "Maximum Bipartite Matching",
+        "Min-Cost Max-Flow",
+        "Network Flow with Capacity",
+        
+        # === Game Theory ===
+        "Nim Game Variants",
+        "Sprague-Grundy Theorem",
+        "Minimax with Alpha-Beta",
+        "Optimal Strategy Games",
+        
+        # === Geometry ===
+        "Convex Hull Construction",
+        "Line Intersection Detection",
+        "Closest Pair of Points",
+        "Sweep Line Algorithm",
+        "Coordinate Compression",
+        
+        # === Implementation Traps ===
+        "Recursion Depth Limits",
+        "Iterative vs Recursive Choice",
+        "Hash Collision Edge Cases",
+        "Floating Point Comparison",
+        "Integer Overflow Detection",
+        "Duplicate Element Handling",
+        "Empty Input Edge Cases",
+        "Single Element Edge Cases",
+        
+        # === Miscellaneous ===
+        "Meet in the Middle",
+        "Square Root Decomposition",
+        "Mo's Algorithm",
+        "Offline Query Processing",
+        "Online vs Offline Trade-off",
     ]
     selected_category = random.choice(categories)
     
     themes = [
-        "warehouse logistics", "social network analysis", "stock trading",
-        "DNA sequence analysis", "chess puzzles", "music playlist",
-        "delivery routes", "memory allocation", "compiler optimization",
-        "network packets", "image compression", "text encryption",
-        "resource scheduling", "auction bidding", "sensor data",
-        "flight booking", "parking management", "elevator scheduling",
+        # === Technology & Computing ===
+        "memory allocation", "compiler optimization", "network packets",
+        "cache invalidation", "database indexing", "garbage collection",
+        "process scheduling", "file system blocks", "CPU pipeline",
+        "load balancing", "distributed consensus", "version control merging",
+        
+        # === Business & Finance ===
+        "stock trading", "auction bidding", "portfolio optimization",
+        "supply chain routing", "inventory management", "price arbitrage",
+        "credit scoring", "fraud detection", "risk assessment",
+        
+        # === Logistics & Operations ===
+        "warehouse logistics", "delivery routes", "flight booking",
+        "parking management", "elevator scheduling", "train timetabling",
+        "container shipping", "drone delivery", "ambulance dispatch",
+        
+        # === Science & Research ===
+        "DNA sequence analysis", "protein folding", "chemical reactions",
+        "particle collision", "telescope scheduling", "climate modeling",
+        "epidemic simulation", "genome assembly", "molecule docking",
+        
+        # === Gaming & Entertainment ===
+        "chess puzzles", "music playlist", "video game AI",
+        "tournament brackets", "card game strategy", "puzzle solving",
+        "maze generation", "dungeon crawling", "resource gathering",
+        
+        # === Social & Networks ===
+        "social network analysis", "friend recommendations", "influence spread",
+        "community detection", "viral content", "trust networks",
+        "collaboration graphs", "citation networks", "follower dynamics",
+        
+        # === Security & Cryptography ===
+        "text encryption", "password cracking", "intrusion detection",
+        "secure messaging", "key distribution", "access control",
+        "malware classification", "anomaly detection", "steganography",
+        
+        # === IoT & Hardware ===
+        "sensor data", "smart home automation", "industrial monitoring",
+        "vehicle telemetry", "wearable analytics", "power grid management",
+        "water distribution", "traffic lights", "agricultural sensors",
+        
+        # === Media & Content ===
+        "image compression", "video streaming", "audio processing",
+        "subtitle synchronization", "content recommendation", "spam filtering",
+        "document clustering", "sentiment analysis", "language translation",
+        
+        # === Space & Aviation ===
+        "satellite orbits", "rocket trajectory", "space debris tracking",
+        "air traffic control", "weather radar", "GPS triangulation",
+        
+        # === Healthcare & Biology ===
+        "patient scheduling", "drug interaction", "medical imaging",
+        "organ matching", "clinical trials", "infection tracing",
+        
+        # === Urban & Civil ===
+        "city planning", "power line routing", "public transit",
+        "emergency evacuation", "crowd simulation", "noise mapping",
+        
+        # === Unique & Creative ===
+        "time travel paradoxes", "multiverse navigation", "quantum entanglement",
+        "alien communication", "ancient rune decoding", "treasure hunting",
+        "pirate ship routing", "dragon flight paths", "wizard spell scheduling",
     ]
     selected_theme = random.choice(themes)
     
@@ -326,6 +492,7 @@ def get_self_repair_prompt(validation_feedback: str = "") -> str:
     
     import random
     categories = [
+        # === Core Algorithm Bugs ===
         "String Manipulation",
         "Dynamic Programming",
         "Tree Algorithms", 
@@ -336,12 +503,37 @@ def get_self_repair_prompt(validation_feedback: str = "") -> str:
         "Sorting",
         "Greedy",
         "Graph Traversal",
+        
+        # === Common Bug Patterns ===
+        "Off-by-One Errors",
+        "Boundary Condition Bugs",
+        "Integer Overflow Bugs",
+        "Null/Empty Input Handling",
+        "Loop Termination Bugs",
+        "Index Out of Bounds",
+        "Incorrect Base Case",
+        "Wrong Comparison Operator",
+        "Missing Edge Case",
+        "Incorrect Recursion Base",
+        
+        # === Logic Bugs ===
+        "Incorrect Boolean Logic",
+        "Wrong Variable Update",
+        "Missing Return Statement",
+        "Incorrect Accumulator Init",
+        "Wrong Loop Direction",
+        "Premature Optimization Bug",
     ]
     selected_category = random.choice(categories)
     
     themes = [
         "inventory system", "chat app", "game leaderboard",
         "file parser", "calendar", "recipe calculator",
+        "task manager", "expense tracker", "password validator",
+        "shopping cart", "bookmark manager", "todo list",
+        "fitness tracker", "weather app", "note taking",
+        "music library", "photo gallery", "contact list",
+        "quiz game", "timer app", "currency converter",
     ]
     selected_theme = random.choice(themes)
     
