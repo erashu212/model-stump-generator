@@ -234,9 +234,11 @@ class TestRunner:
             if "in <module>" in output_lower:
                 return (True, "NameError at module level - missing definition")
         
-        # Check for RecursionError (infinite recursion)
-        if "recursionerror:" in output_lower or "maximum recursion depth exceeded" in output_lower:
-            return (True, "RecursionError - model's code has infinite recursion")
+        # RecursionError - This is a GENUINE failure, not superficial!
+        # Knowing to use iterative vs recursive algorithms (e.g., iterative Union-Find 
+        # path compression instead of recursive) is a real algorithmic skill.
+        # If Claude hits recursion limits, it failed to anticipate the input size constraints.
+        # We intentionally do NOT classify RecursionError as superficial.
         
         # Check for MemoryError (excessive memory usage)
         if "memoryerror:" in output_lower:
