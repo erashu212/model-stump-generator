@@ -458,7 +458,7 @@ class ProblemValidator:
         return issues
     
     def _check_format_section(self, problem_txt: str) -> List[Dict[str, Any]]:
-        """Check if problem has proper Format section."""
+        """Check if problem has proper Format section with solve function signature."""
         issues = []
         
         # Check for Format: section
@@ -466,21 +466,55 @@ class ProblemValidator:
             issues.append({
                 "category": "Missing Format Section",
                 "severity": "critical",
-                "message": "Problem statement must include a 'Format:' section showing input/output format (e.g., 'Input: ...', 'Output: ...')",
-                "requirement": "Must have Format section with input/output specification"
+                "message": "Problem statement must include a 'Format:' section with the solve function signature",
+                "requirement": "Must have Format section with def solve(*, ...) signature"
+            })
+            return issues
+        
+        # Check for def solve signature in Format section (CRITICAL for LiveCodeBench)
+        # The format must include: def solve(*, named_args...) -> ReturnType:
+        has_solve_signature = bool(re.search(r'def\s+solve\s*\(\s*\*', problem_txt))
+        
+        if not has_solve_signature:
+            issues.append({
+                "category": "Missing solve() Signature",
+                "severity": "critical",
+                "message": "Format section MUST include 'def solve(*, param: Type, ...) -> ReturnType:' signature. This is required for LiveCodeBench.",
+                "requirement": "Format section must show exact solve function signature with keyword-only args"
             })
         else:
-            # Check if Format section is not empty
-            format_match = re.search(r'Format:\s*\n(.*?)(?=\n\n|Examples?:|Constraints?:|\Z)', problem_txt, re.DOTALL | re.IGNORECASE)
-            if format_match:
-                format_content = format_match.group(1).strip()
-                if len(format_content) < 20:
+            # Verify the signature has type hints
+            solve_sig_match = re.search(r'def\s+solve\s*\(\s*\*\s*,\s*([^)]+)\)\s*(->.*?)?:', problem_txt)
+            if solve_sig_match:
+                params = solve_sig_match.group(1)
+                return_type = solve_sig_match.group(2)
+                
+                # Check if parameters have type annotations
+                if ':' not in params:
                     issues.append({
-                        "category": "Empty Format Section",
+                        "category": "Missing Type Hints in Signature",
                         "severity": "critical",
-                        "message": "Format section exists but is empty or too short. Must specify input/output format clearly with parameter descriptions.",
-                        "requirement": "Format section must have detailed input/output specification"
+                        "message": "solve() signature must have type hints: def solve(*, param: Type) not def solve(*, param)",
+                        "requirement": "All parameters must have type annotations"
                     })
+                
+                # Check for return type
+                if not return_type:
+                    issues.append({
+                        "category": "Missing Return Type",
+                        "severity": "critical",
+                        "message": "solve() signature must have return type: def solve(...) -> ReturnType:",
+                        "requirement": "Function must specify return type"
+                    })
+        
+        # Check for # TODO placeholder (indicates proper format template)
+        if has_solve_signature and '# TODO' not in problem_txt:
+            issues.append({
+                "category": "Missing TODO Placeholder",
+                "severity": "warning",
+                "message": "Format section should include '# TODO' placeholder inside solve function",
+                "requirement": "Format template should show # TODO for model to fill in"
+            })
         
         return issues
     

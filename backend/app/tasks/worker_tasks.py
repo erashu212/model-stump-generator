@@ -202,8 +202,54 @@ def generate_and_validate_problem(
             else:
                 metadata = {"name": problem_name, "subdomain": subdomain}
             
-            # Skip to validation step
-            goto_validation = True
+            # Check if files are valid (can be parsed)
+            test_py_path = Path(retry_folder_path) / "test.py"
+            main_py_path = Path(retry_folder_path) / "src" / "main.py"
+            files_valid = True
+            
+            if test_py_path.exists():
+                try:
+                    import ast
+                    test_content = test_py_path.read_text()
+                    ast.parse(test_content)
+                except SyntaxError as e:
+                    logger.warning(f"⚠️ test.py has syntax error: {e}")
+                    print(f"⚠️ test.py has syntax error: {e}", flush=True)
+                    files_valid = False
+            else:
+                logger.warning(f"⚠️ test.py not found")
+                print(f"⚠️ test.py not found", flush=True)
+                files_valid = False
+            
+            if main_py_path.exists():
+                try:
+                    import ast
+                    main_content = main_py_path.read_text()
+                    ast.parse(main_content)
+                except SyntaxError as e:
+                    logger.warning(f"⚠️ main.py has syntax error: {e}")
+                    print(f"⚠️ main.py has syntax error: {e}", flush=True)
+                    files_valid = False
+            else:
+                logger.warning(f"⚠️ main.py not found")
+                print(f"⚠️ main.py not found", flush=True)
+                files_valid = False
+            
+            if files_valid:
+                # Files are valid, skip to validation step
+                goto_validation = True
+            else:
+                # Files are broken, need to regenerate
+                logger.info(f"🔧 Files are broken, will regenerate problem")
+                print(f"🔧 Files are broken, will regenerate problem", flush=True)
+                update_task_progress(task_id, 15, "🔧 Files broken, regenerating...", 
+                                   f"Regenerating problem due to syntax errors")
+                goto_validation = False
+                # Clear the retry_folder_path so we create fresh files
+                import shutil
+                if Path(retry_folder_path).exists():
+                    shutil.rmtree(retry_folder_path)
+                retry_folder_path = None
         else:
             goto_validation = False
             metadata = None
@@ -500,6 +546,23 @@ def generate_and_validate_problem(
             return {
                 "success": False,
                 "error": f"Not enough tests: {total} found, need at least {MIN_TESTS_REQUIRED}",
+                "problem_id": problem.id,
+                "subdomain": subdomain
+            }
+        
+        # CRITICAL: LiveCodeBench requires NO ERRORing tests - only PASS/FAIL allowed
+        has_errors, error_count = test_runner.has_erroring_tests(output)
+        if has_errors:
+            logger.error(f"❌ Tests have {error_count} ERROR(s)! LiveCodeBench requires all tests to PASS or FAIL, not ERROR.")
+            print(f"❌ Tests have {error_count} ERROR(s)! Must fix - only PASS/FAIL allowed.", flush=True)
+            problem.status = ProblemStatus.FAILED
+            problem.error_message = f"Tests have {error_count} ERROR(s). LiveCodeBench requires all tests to PASS or FAIL, not ERROR."
+            db.commit()
+            
+            update_task_completion(task_id, completed=False, failed=True)
+            return {
+                "success": False,
+                "error": f"Tests have {error_count} ERROR(s). Only PASS/FAIL allowed.",
                 "problem_id": problem.id,
                 "subdomain": subdomain
             }

@@ -137,6 +137,60 @@ class TestRunner:
 
         passed = total - failed
         return (passed, failed, total)
+    
+    def _parse_test_output_detailed(self, output: str) -> Tuple[int, int, int, int]:
+        """
+        Parse unittest output to extract test counts with error breakdown.
+        
+        LiveCodeBench requirement: No ERRORing tests allowed, only PASS/FAIL.
+
+        Args:
+            output: Test output string
+
+        Returns:
+            Tuple of (passed, failures, errors, total)
+            - failures: Assertion failures (test logic failed)
+            - errors: Exceptions/errors (test couldn't run properly)
+        """
+        # Look for patterns like "Ran 10 tests in 0.001s"
+        ran_match = re.search(r"Ran (\d+) test", output)
+        if not ran_match:
+            return (0, 0, 0, 0)
+
+        total = int(ran_match.group(1))
+
+        # Look for failures/errors
+        if "OK" in output and "FAILED" not in output:
+            return (total, 0, 0, total)
+
+        failures = 0
+        errors = 0
+        
+        failures_match = re.search(r"failures=(\d+)", output)
+        if failures_match:
+            failures = int(failures_match.group(1))
+
+        errors_match = re.search(r"errors=(\d+)", output)
+        if errors_match:
+            errors = int(errors_match.group(1))
+
+        passed = total - failures - errors
+        return (passed, failures, errors, total)
+    
+    def has_erroring_tests(self, output: str) -> Tuple[bool, int]:
+        """
+        Check if test output contains ERRORing tests (not just failures).
+        
+        LiveCodeBench requires: All tests should PASS or FAIL, never ERROR.
+        
+        Args:
+            output: Test output string
+            
+        Returns:
+            Tuple of (has_errors, error_count)
+        """
+        _, _, errors, _ = self._parse_test_output_detailed(output)
+        return (errors > 0, errors)
 
     def _extract_error_details(self, output: str) -> str:
         """
