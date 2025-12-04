@@ -288,11 +288,11 @@ class TestRunner:
             if "in <module>" in output_lower:
                 return (True, "NameError at module level - missing definition")
         
-        # RecursionError - This is a GENUINE failure, not superficial!
-        # Knowing to use iterative vs recursive algorithms (e.g., iterative Union-Find 
-        # path compression instead of recursive) is a real algorithmic skill.
-        # If Claude hits recursion limits, it failed to anticipate the input size constraints.
-        # We intentionally do NOT classify RecursionError as superficial.
+        # RecursionError - SUPERFICIAL per LiveCodeBench requirements
+        # LiveCodeBench requires: "All unit tests should either pass or fail" (no ERROR)
+        # RecursionError causes ERROR, not FAIL, so it's not a valid stump
+        if "recursionerror:" in output_lower or "maximum recursion depth exceeded" in output_lower:
+            return (True, "RecursionError - model hit Python recursion limit (causes ERROR, not valid stump)")
         
         # Check for MemoryError (excessive memory usage)
         if "memoryerror:" in output_lower:
