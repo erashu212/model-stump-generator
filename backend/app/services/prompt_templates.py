@@ -398,6 +398,38 @@ PROBLEM STATEMENT RULES:
 - State the algorithmic task directly
 - Complexity must come from ALGORITHM, not from reading comprehension
 
+=== 🚨 CLARITY REQUIREMENTS (LiveCodeBench Critical) 🚨 ===
+
+Your problem statement MUST explicitly specify:
+
+1. **CLEAR OBJECTIVE** - State EXACTLY what to return (avoid vague words like "minimum", "optimal", "best")
+   ❌ BAD: "Return the minimum cost" (minimum of what?)
+   ✅ GOOD: "Return the total cost of all selected edges"
+
+2. **INPUT CONSTRAINTS** - Specify ranges for ALL parameters:
+   - "1 ≤ n ≤ 10^5"
+   - "0 ≤ len(edges) ≤ 2*10^5"
+   - "All values are integers in range [-10^9, 10^9]"
+
+3. **DATA STRUCTURE GUARANTEES** - For graphs, arrays, etc:
+   - "Graph has no self-loops or parallel edges"
+   - "Array contains distinct integers" OR "Array may contain duplicates"
+   - "Tree is rooted at node 0" OR "Tree is unrooted"
+
+4. **EDGE CASE BEHAVIORS** - What happens when:
+   - Input is empty? "Return 0 for empty input"
+   - No valid solution exists? "Return -1 if impossible"
+   - Multiple valid answers? "Return any valid answer" OR "Return lexicographically smallest"
+
+5. **OPERATION SEMANTICS** - For operations/queries:
+   - "Adding an existing edge has no effect"
+   - "Deleting non-existent edge is undefined (won't happen)"
+   - "All query edges are guaranteed to exist"
+
+6. **TIE-BREAKING RULES** - If multiple answers possible:
+   - "If multiple solutions, return the one with smallest sum"
+   - "Break ties by choosing lower index first"
+
 === TEST CASE CORRECTNESS (VERIFY EVERY EXPECTED VALUE) ===
 
 🚨 BEFORE WRITING EACH TEST CASE:
@@ -473,7 +505,34 @@ YOUR SOLUTION MUST:
 ✅ Be 100% correct (verify every test case manually)
 ✅ Implement EXACTLY what the problem asks (no extra logic)
 ✅ Have genuine algorithmic complexity
-✅ Pass ALL tests with verified expected values"""
+✅ Pass ALL tests with verified expected values
+
+=== 🚨 SOLUTION QUALITY REQUIREMENTS (LiveCodeBench) 🚨 ===
+
+❌ SOLUTIONS WILL BE REJECTED IF:
+1. **Exponential complexity without justification** - Use polynomial-time algorithms when possible
+2. **Incomplete coverage** - Solution must handle ALL valid inputs, not just special cases
+3. **Missing edge cases** - Consider ALL pairs/combinations, not just adjacent ones
+4. **Naive backtracking** - If using recursion, include memoization/DP
+
+✅ SOLUTION REQUIREMENTS:
+1. **Time Complexity**: Must be polynomial O(n^k) for some small k, NOT O(2^n)
+2. **Space Complexity**: Reasonable - O(n) to O(n²) is acceptable
+3. **Completeness**: Generate/consider ALL valid inputs (e.g., all pairs, not just adjacent)
+4. **Correctness**: Algorithm must be provably correct, not heuristic
+5. **Efficiency**: Use known efficient algorithms (DP, greedy with proof, graph algorithms)
+
+COMMON MISTAKES TO AVOID:
+- Using backtracking without memoization (exponential)
+- Only considering adjacent elements when problem allows non-adjacent
+- Missing valid combinations in optimization problems
+- Using brute force when DP/greedy exists
+
+VERIFY YOUR SOLUTION:
+1. What is the time complexity? (Must be polynomial)
+2. Does it cover ALL valid inputs? (Not just special cases)
+3. Will it timeout on n=1000? (Must complete in <30 seconds)
+4. Is the algorithm provably correct? (Not a heuristic)"""
     
     return prompt
 

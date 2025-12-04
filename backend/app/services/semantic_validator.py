@@ -69,20 +69,52 @@ class SemanticValidator:
 PROBLEM STATEMENT:
 {problem_txt}
 
-Look for:
-1. Ambiguous phrasing that could be interpreted multiple ways
-2. Missing edge case specifications (empty inputs, zeros, negatives, duplicates)
-3. Unclear capacity/cost/constraint definitions
-4. "Per trip" vs "per passenger" vs "total" ambiguity
-5. Bidirectional vs unidirectional relationship clarity
-6. Missing information about ties/ordering
+=== REQUIRED SPECIFICATIONS (LiveCodeBench) ===
+
+Check that the problem EXPLICITLY specifies:
+
+1. **CLEAR OBJECTIVE** - Does it state EXACTLY what to return?
+   - Avoid vague words: "minimum", "optimal", "best" without clear definition
+   - Must say exactly WHAT is being minimized/maximized/counted
+
+2. **INPUT CONSTRAINTS** - Are ALL parameter ranges specified?
+   - n ≤ ?, array length ≤ ?, value ranges?
+   - Missing constraints = CRITICAL issue
+
+3. **DATA STRUCTURE GUARANTEES** - For graphs/arrays/etc:
+   - Self-loops? Parallel edges? Duplicates?
+   - Sorted? Distinct? Connected?
+
+4. **EDGE CASE BEHAVIORS** - What happens when:
+   - Input is empty?
+   - No valid solution exists?
+   - Multiple valid answers?
+
+5. **OPERATION SEMANTICS** (if applicable):
+   - What if adding existing element?
+   - What if querying non-existent element?
+   - Are queries on valid indices only?
+
+6. **TIE-BREAKING RULES** - If multiple answers possible:
+   - How to break ties?
+   - Any valid? Lexicographically smallest? Sum-minimal?
+
+=== COMMON AMBIGUITIES ===
+
+- "Per trip" vs "per passenger" vs "total"
+- Bidirectional vs unidirectional
+- Inclusive vs exclusive ranges
+- 0-indexed vs 1-indexed
+- "minimum cost" (of what exactly?)
 
 Respond in JSON format:
 {{
     "is_clear": true/false,
+    "has_constraints": true/false,
+    "has_edge_case_specs": true/false,
     "issues": [
         {{
-            "type": "ambiguity" | "missing_spec" | "unclear_constraint",
+            "type": "ambiguity" | "missing_constraint" | "missing_edge_case" | "unclear_objective" | "missing_guarantee",
             "severity": "critical" | "warning",
             "description": "Specific issue description",
             "suggestion": "How to fix it"
@@ -90,7 +122,11 @@ Respond in JSON format:
     ]
 }}
 
-Be strict. If the problem could confuse a skilled programmer, flag it."""
+BE VERY STRICT:
+- Missing constraints = CRITICAL
+- Unclear objective = CRITICAL
+- Missing edge case behavior = WARNING
+- Missing data structure guarantees = WARNING"""
 
         try:
             response = self.model.generate_content(prompt)
@@ -103,6 +139,26 @@ Be strict. If the problem could confuse a skilled programmer, flag it."""
                 text = text.split('```')[1].split('```')[0]
             
             result = json.loads(text)
+            
+            # Check for missing constraints (CRITICAL for LiveCodeBench)
+            if not result.get('has_constraints', True):
+                issues.append({
+                    'category': 'PROMPT_CLARITY_AND_AMBIGUITY',
+                    'severity': 'critical',
+                    'message': 'Missing input constraints. Must specify ranges for all parameters (n ≤ ?, array length ≤ ?, value ranges).',
+                    'suggestion': 'Add Constraints section with explicit bounds',
+                    'type': 'missing_constraint'
+                })
+            
+            # Check for missing edge case specs
+            if not result.get('has_edge_case_specs', True):
+                issues.append({
+                    'category': 'PROMPT_CLARITY_AND_AMBIGUITY',
+                    'severity': 'warning',
+                    'message': 'Missing edge case specifications. Should clarify behavior for empty input, no solution, multiple answers.',
+                    'suggestion': 'Add explicit edge case handling rules',
+                    'type': 'missing_edge_case'
+                })
             
             for issue in result.get('issues', []):
                 issues.append({
@@ -119,10 +175,10 @@ Be strict. If the problem could confuse a skilled programmer, flag it."""
         return issues
     
     async def _check_solution_correctness(self, problem_txt: str, main_py: str) -> List[Dict[str, Any]]:
-        """Check if the solution algorithm is correct and complete."""
+        """Check if the solution algorithm is correct, complete, and efficient."""
         issues = []
         
-        prompt = f"""Analyze this solution for ALGORITHMIC CORRECTNESS.
+        prompt = f"""Analyze this solution for ALGORITHMIC CORRECTNESS, COMPLETENESS, and EFFICIENCY.
 
 PROBLEM:
 {problem_txt}
@@ -132,7 +188,9 @@ SOLUTION:
 {main_py}
 ```
 
-Check for:
+Check for these CRITICAL issues:
+
+=== CORRECTNESS ===
 1. Logic bugs that would cause wrong answers
 2. Edge cases not handled (empty input, single element, max values)
 3. Off-by-one errors
@@ -143,12 +201,26 @@ Check for:
 8. For graph/flow problems: cross-flow mixing, capacity violations
 9. For DP: incorrect state transitions, missing states
 
+=== COMPLETENESS (LiveCodeBench Critical) ===
+10. Does solution handle ALL valid inputs? (not just special cases like adjacent pairs)
+11. Does solution consider ALL valid combinations/pairs? (not just a subset)
+12. Missing problem space coverage (e.g., only handling adjacent elements when non-adjacent are valid)
+
+=== EFFICIENCY (LiveCodeBench Critical) ===
+13. Time complexity: Is it polynomial O(n^k)? Or exponential O(2^n)?
+14. If using recursion/backtracking: Is there memoization?
+15. Will solution timeout on n=1000? (Must complete in <30 seconds)
+16. Using brute force when DP/greedy/efficient algorithm exists?
+
 Respond in JSON format:
 {{
     "is_correct": true/false,
+    "time_complexity": "O(n)", "O(n^2)", "O(n log n)", "O(2^n)", etc.,
+    "is_polynomial": true/false,
+    "completeness_score": 0-100,
     "issues": [
         {{
-            "type": "logic_bug" | "edge_case" | "overflow" | "algorithm_error",
+            "type": "logic_bug" | "edge_case" | "overflow" | "algorithm_error" | "exponential_complexity" | "incomplete_coverage" | "missing_memoization",
             "severity": "critical" | "warning",
             "description": "Specific issue description",
             "location": "Which part of code",
@@ -157,7 +229,11 @@ Respond in JSON format:
     ]
 }}
 
-Be very strict. The solution must be 100% correct for all valid inputs."""
+BE VERY STRICT:
+- Exponential complexity without justification = CRITICAL
+- Incomplete input coverage = CRITICAL  
+- Missing valid cases (e.g., only adjacent pairs) = CRITICAL
+- Backtracking without memoization on large input = CRITICAL"""
 
         try:
             response = self.model.generate_content(prompt)
@@ -170,6 +246,31 @@ Be very strict. The solution must be 100% correct for all valid inputs."""
             
             result = json.loads(text)
             
+            # Check for exponential complexity (CRITICAL for LiveCodeBench)
+            if not result.get('is_polynomial', True):
+                complexity = result.get('time_complexity', 'unknown')
+                issues.append({
+                    'category': 'SOLUTION_COMPLETENESS',
+                    'severity': 'critical',
+                    'message': f'Exponential time complexity detected: {complexity}. Must be polynomial.',
+                    'location': 'Algorithm',
+                    'fix': 'Use DP, memoization, or polynomial algorithm instead of brute force.',
+                    'type': 'exponential_complexity'
+                })
+            
+            # Check completeness score
+            completeness = result.get('completeness_score', 100)
+            if completeness < 80:
+                issues.append({
+                    'category': 'SOLUTION_COMPLETENESS',
+                    'severity': 'critical' if completeness < 60 else 'warning',
+                    'message': f'Solution completeness: {completeness}/100. May not cover all valid inputs.',
+                    'location': 'Algorithm',
+                    'fix': 'Ensure solution handles ALL valid inputs, not just special cases.',
+                    'type': 'incomplete_coverage'
+                })
+            
+            # Add specific issues
             if not result.get('is_correct', True):
                 for issue in result.get('issues', []):
                     issues.append({
