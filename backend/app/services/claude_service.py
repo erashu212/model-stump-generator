@@ -59,13 +59,18 @@ class ClaudeService:
             problem_txt = parsed["problem_statement"]
             main_py = parsed["solution"]
             test_py = parsed["tests"]
+            entry_point = parsed["entry_point"]
+            
+            # CRITICAL: Ensure problem_txt follows LiveCodeBench format
+            problem_txt = self._ensure_livecode_format(problem_txt, main_py, entry_point)
+            
             metadata = {
                 "name": problem_name,
                 "difficulty": "Hard",
                 "subdomain": "code-generation",  # MUST be code-generation, not category
                 "generator": "claude",
                 "model": self.model,
-                "entry_point": parsed["entry_point"],
+                "entry_point": entry_point,
                 "dependencies": {}
             }
             
@@ -238,6 +243,91 @@ MAKE THEM SIGNIFICANTLY HARDER:
         """Get prompt for self-repair problems."""
         from app.services.prompt_templates import get_self_repair_prompt
         return get_self_repair_prompt()
+
+    def _ensure_livecode_format(self, problem_txt: str, main_py: str, entry_point: str) -> str:
+        """
+        Ensure problem.txt follows the exact LiveCodeBench format.
+        
+        If the generated problem_txt is missing the required preamble or Format section,
+        this function adds them. This is CRITICAL for Claude to know it must define 'solve'.
+        """
+        PREAMBLE = """You are an expert Python programmer. You will be given a question (problem specification) and will generate a correct Python program that matches the specification and passes all tests. You will NOT return anything except for the program. Do not use the internet or any tools. Only use standard python library imports if needed, and include them above the solve function definition."""
+        
+        # Check if preamble already exists
+        has_preamble = "You are an expert Python programmer" in problem_txt
+        
+        # Check if Format section with def solve exists
+        has_format = re.search(r'Format:\s*```python\s*def\s+solve\s*\(', problem_txt, re.IGNORECASE)
+        
+        if has_preamble and has_format:
+            return problem_txt  # Already correct
+        
+        # Extract function signature from main_py
+        sig_match = re.search(r'(def\s+solve\s*\([^)]*\)\s*(?:->\s*[^:]+)?:)', main_py)
+        if sig_match:
+            signature = sig_match.group(1)
+        else:
+            signature = f"def {entry_point}(*, ) -> :"
+        
+        # Extract return type description
+        return_match = re.search(r'->\s*(\w+)', signature)
+        return_type = return_match.group(1) if return_match else "the result"
+        
+        # Build properly formatted problem_txt
+        if not has_preamble:
+            question_match = re.search(r'Question:\s*(.*?)(?=Format:|Constraints:|Example|$)', problem_txt, re.DOTALL | re.IGNORECASE)
+            if question_match:
+                question = question_match.group(1).strip()
+                problem_txt = re.sub(r'Question:\s*', '', problem_txt, count=1, flags=re.IGNORECASE)
+            else:
+                question = problem_txt
+            
+            problem_txt = f"""{PREAMBLE}
+
+Write a Python solution within `solve` that returns {return_type}.
+
+Question:
+{question}
+"""
+        
+        # Ensure Format section exists
+        if not has_format:
+            if re.search(r'Format:', problem_txt, re.IGNORECASE):
+                problem_txt = re.sub(
+                    r'Format:.*?(?=\n\n|Example|Constraints:|$)',
+                    f"""Format:
+```python
+{signature}
+    # TODO
+```
+""",
+                    problem_txt,
+                    flags=re.DOTALL | re.IGNORECASE
+                )
+            else:
+                example_match = re.search(r'\n(Example\s*\d*:)', problem_txt, re.IGNORECASE)
+                if example_match:
+                    insert_pos = example_match.start()
+                    format_section = f"""
+Format:
+```python
+{signature}
+    # TODO
+```
+
+"""
+                    problem_txt = problem_txt[:insert_pos] + format_section + problem_txt[insert_pos:]
+                else:
+                    problem_txt += f"""
+
+Format:
+```python
+{signature}
+    # TODO
+```
+"""
+        
+        return problem_txt.strip()
 
     def _parse_problem_response(
         self, content: str, problem_type: str

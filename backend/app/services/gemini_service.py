@@ -174,6 +174,110 @@ CRITICAL: Verify your solution is CORRECT before submitting.
         
         return test_py
     
+    def _ensure_livecode_format(self, problem_txt: str, main_py: str, entry_point: str) -> str:
+        """
+        Ensure problem.txt follows the exact LiveCodeBench format.
+        
+        If the generated problem_txt is missing the required preamble or Format section,
+        this function adds them. This is CRITICAL for Claude to know it must define 'solve'.
+        
+        Args:
+            problem_txt: The generated problem text
+            main_py: The solution code (to extract function signature)
+            entry_point: The function name (should be 'solve')
+            
+        Returns:
+            Properly formatted problem_txt following LiveCodeBench template
+        """
+        PREAMBLE = """You are an expert Python programmer. You will be given a question (problem specification) and will generate a correct Python program that matches the specification and passes all tests. You will NOT return anything except for the program. Do not use the internet or any tools. Only use standard python library imports if needed, and include them above the solve function definition."""
+        
+        # Check if preamble already exists
+        has_preamble = "You are an expert Python programmer" in problem_txt
+        
+        # Check if Format section with def solve exists
+        has_format = re.search(r'Format:\s*```python\s*def\s+solve\s*\(', problem_txt, re.IGNORECASE)
+        
+        if has_preamble and has_format:
+            return problem_txt  # Already correct
+        
+        # Extract function signature from main_py
+        sig_match = re.search(r'(def\s+solve\s*\([^)]*\)\s*(?:->\s*[^:]+)?:)', main_py)
+        if sig_match:
+            signature = sig_match.group(1)
+        else:
+            signature = f"def {entry_point}(*, ) -> :"  # Fallback
+        
+        # Extract return type description from signature
+        return_match = re.search(r'->\s*(\w+)', signature)
+        return_type = return_match.group(1) if return_match else "the result"
+        
+        # Build the properly formatted problem_txt
+        if not has_preamble:
+            # Need to add preamble and restructure
+            
+            # Find if there's already a Question: section
+            question_match = re.search(r'Question:\s*(.*?)(?=Format:|Constraints:|Example|$)', problem_txt, re.DOTALL | re.IGNORECASE)
+            
+            if question_match:
+                question = question_match.group(1).strip()
+                # Remove the Question: prefix from original
+                problem_txt = re.sub(r'Question:\s*', '', problem_txt, count=1, flags=re.IGNORECASE)
+            else:
+                question = problem_txt
+            
+            # Build new format
+            formatted = f"""{PREAMBLE}
+
+Write a Python solution within `solve` that returns {return_type}.
+
+Question:
+{question}
+"""
+            problem_txt = formatted
+        
+        # Ensure Format section exists
+        if not has_format:
+            # Check if there's already a Format: section (but without proper solve)
+            if re.search(r'Format:', problem_txt, re.IGNORECASE):
+                # Replace existing Format section
+                problem_txt = re.sub(
+                    r'Format:.*?(?=\n\n|Example|Constraints:|$)',
+                    f"""Format:
+```python
+{signature}
+    # TODO
+```
+""",
+                    problem_txt,
+                    flags=re.DOTALL | re.IGNORECASE
+                )
+            else:
+                # Find where to insert Format section (before Examples or at end)
+                example_match = re.search(r'\n(Example\s*\d*:)', problem_txt, re.IGNORECASE)
+                if example_match:
+                    insert_pos = example_match.start()
+                    format_section = f"""
+Format:
+```python
+{signature}
+    # TODO
+```
+
+"""
+                    problem_txt = problem_txt[:insert_pos] + format_section + problem_txt[insert_pos:]
+                else:
+                    # Append at end before any examples
+                    problem_txt += f"""
+
+Format:
+```python
+{signature}
+    # TODO
+```
+"""
+        
+        return problem_txt.strip()
+    
     def generate_code_generation_problem(self, validation_feedback: str = "") -> Tuple[str, str, str, str, Dict[str, Any]]:
         """
         Generate a code-generation problem
@@ -214,6 +318,10 @@ CRITICAL: Verify your solution is CORRECT before submitting.
         
         # Extract and set the correct entry point from the solution code
         entry_point = self._extract_entry_point(main_py)
+        
+        # CRITICAL: Ensure problem_txt follows LiveCodeBench format
+        # If missing the preamble or Format section, add them
+        problem_txt = self._ensure_livecode_format(problem_txt, main_py, entry_point)
         metadata['entry_point'] = entry_point
         
         # Ensure test file has proper imports
