@@ -17,134 +17,96 @@ def get_code_generation_prompt(validation_feedback: str = "") -> str:
     
     import random
     
-    # DIVERSE categories - covers many algorithmic domains to stump Claude
-    # Each category targets specific weaknesses or edge cases
+    # FOCUSED categories - problems where:
+    # 1. Gemini CAN generate a correct golden solution (simpler algorithms)
+    # 2. Claude can still be stumped by subtle edge cases and traps
+    # 
+    # AVOID: Complex flow networks, advanced data structures, etc.
+    # FOCUS: Edge cases, boundary conditions, subtle logic traps
     categories = [
-        # === DP Variants ===
-        "DP with Non-Obvious State",
-        "DP with Bitmask on Subsets",
-        "DP on Trees (Rerooting)",
-        "DP with Digit Constraints",
-        "DP with Matrix Exponentiation",
-        "DP on DAG with Longest Path",
-        "Knapsack with Exact Capacity",
-        "LCS/LIS with Recovery",
-        
-        # === Greedy Traps ===
-        "Greedy with Counter-Example Trap",
-        "Greedy vs DP Decision",
-        "Exchange Argument Proof Required",
-        "Scheduling with Deadlines",
-        
-        # === Graph Algorithms ===
-        "Graph with Hidden Edge Cases",
-        "DFS/BFS with State Tracking",
-        "Shortest Path with Negative Weights",
-        "Shortest Path with K Stops",
-        "Cycle Detection with Back-Edge",
-        "Strongly Connected Components",
-        "Bridges and Articulation Points",
-        "Bipartite Matching",
-        "Euler Path/Circuit",
-        "Minimum Spanning Tree Variants",
-        
-        # === Tree Algorithms ===
-        "LCA with Binary Lifting",
-        "Tree Diameter and Center",
-        "Heavy-Light Decomposition",
-        "Centroid Decomposition",
-        "Tree DP with Subtree Aggregation",
-        
-        # === Math & Number Theory ===
-        "Math with Overflow/Modulo Traps",
-        "Prime Sieve with Factorization",
-        "GCD/LCM with Large Numbers",
-        "Modular Inverse and Division",
-        "Chinese Remainder Theorem",
-        "Combinatorics with nCr Modulo",
-        "Probability and Expected Value",
-        "Numerical Precision Traps",
-        
-        # === String Algorithms ===
-        "String with Boundary Tricks",
-        "KMP/Z-Function Pattern Match",
-        "Rolling Hash with Collision",
-        "Suffix Array Construction",
-        "Palindrome with Manacher",
-        "Trie with Deletion",
-        
-        # === Array Techniques ===
+        # === Array Edge Cases (HIGH SUCCESS RATE) ===
         "Array with Off-by-One Traps",
-        "Prefix Sum with Negative Numbers",
-        "Difference Array Updates",
-        "Kadane with Constraints",
-        "Subarray Sum Equals K",
-        "Majority Element Variants",
+        "Array with Duplicate Handling",
+        "Array Boundary Conditions",
+        "Subarray with Negative Numbers",
+        "Subarray Sum with Exact Target",
+        "Contiguous vs Non-Contiguous Confusion",
+        "Empty Array Edge Cases",
+        "Single Element Array Cases",
         
-        # === Search & Sort ===
-        "Binary Search on Answer",
-        "Binary Search on Floating Point",
-        "Ternary Search for Unimodal",
-        "Merge Sort with Inversion Count",
-        "Quick Select for Kth Element",
+        # === String Manipulation (HIGH SUCCESS RATE) ===
+        "String Index Boundary Traps",
+        "Substring vs Subsequence Confusion",
+        "Case Sensitivity Traps",
+        "Empty String Edge Cases",
+        "Single Character Edge Cases",
+        "Palindrome Edge Cases",
+        "String Reversal with Conditions",
         
-        # === Two Pointers & Windows ===
-        "Two Pointers with Edge Cases",
-        "Sliding Window with Tricky Reset",
-        "Sliding Window Maximum/Minimum",
-        "Three Pointers Technique",
+        # === Simple DP with Traps ===
+        "1D DP with Boundary Initialization",
+        "2D DP with Off-by-One Index",
+        "DP Base Case Traps",
+        "Memoization Key Collisions",
+        "DP State Transition Edge Cases",
         
-        # === Advanced Data Structures ===
-        "Monotonic Stack/Queue",
-        "Union-Find with Path Compression Edge Cases",
-        "Union-Find with Weighted Edges",
-        "Segment Tree with Lazy Propagation",
-        "Fenwick Tree Range Updates",
-        "Sparse Table for RMQ",
-        "Treap or Skip List",
+        # === Binary Search Traps (CLASSIC STUMPERS) ===
+        "Binary Search Left vs Right Bound",
+        "Binary Search on Answer Space",
+        "Binary Search with Duplicates",
+        "Binary Search Boundary Conditions",
+        "Lower Bound vs Upper Bound Confusion",
         
-        # === Bit Manipulation ===
-        "Bit Manipulation XOR Tricks",
-        "Bitwise Subset Enumeration",
-        "Finding Missing/Duplicate with XOR",
-        "Gray Code Generation",
+        # === Two Pointers/Sliding Window ===
+        "Two Pointers Direction Confusion",
+        "Sliding Window Reset Conditions",
+        "Window Size Edge Cases",
+        "Two Pointers with Equality",
         
-        # === Graph Flow & Matching ===
-        "Topological Sort with Cycle Detection",
-        "Interval Scheduling with Conflicts",
-        "Maximum Bipartite Matching",
-        "Min-Cost Max-Flow",
-        "Network Flow with Capacity",
-        
-        # === Game Theory ===
-        "Nim Game Variants",
-        "Sprague-Grundy Theorem",
-        "Minimax with Alpha-Beta",
-        "Optimal Strategy Games",
-        
-        # === Geometry ===
-        "Convex Hull Construction",
-        "Line Intersection Detection",
-        "Closest Pair of Points",
-        "Sweep Line Algorithm",
-        "Coordinate Compression",
-        
-        # === Implementation Traps ===
-        "Recursion Depth Limits",
-        "Iterative vs Recursive Choice",
-        "Hash Collision Edge Cases",
-        "Floating Point Comparison",
+        # === Integer/Math Traps ===
         "Integer Overflow Detection",
-        "Duplicate Element Handling",
-        "Empty Input Edge Cases",
-        "Single Element Edge Cases",
+        "Modulo Arithmetic Traps",
+        "Division Rounding (Floor vs Ceil)",
+        "Negative Number Modulo",
+        "Zero Division Edge Cases",
+        "Large Number Handling",
         
-        # === Miscellaneous ===
-        "Meet in the Middle",
-        "Square Root Decomposition",
-        "Mo's Algorithm",
-        "Offline Query Processing",
-        "Online vs Offline Trade-off",
+        # === Greedy vs Optimal ===
+        "Greedy Fails Counter-Example",
+        "Local vs Global Optimum Trap",
+        "Greedy Ordering Matters",
+        
+        # === Counting Problems ===
+        "Count with Inclusion-Exclusion",
+        "Count Pairs with Conditions",
+        "Count Subarrays with Property",
+        "Distinct Count Edge Cases",
+        
+        # === Simple Graph (NO complex algorithms) ===
+        "Graph Connectivity Check",
+        "Simple DFS/BFS Edge Cases",
+        "Cycle Detection in Simple Graph",
+        "Undirected vs Directed Confusion",
+        "Self-Loop Handling",
+        "Disconnected Components",
+        
+        # === Sorting/Ordering ===
+        "Stable vs Unstable Sort Matters",
+        "Custom Comparator Edge Cases",
+        "Tie-Breaking Rules",
+        "Partial Ordering",
+        
+        # === Bit Manipulation (Simple) ===
+        "XOR Properties",
+        "Bit Count Edge Cases",
+        "Power of Two Checks",
+        "Bitwise AND/OR Traps",
+        
+        # === Hash/Set Operations ===
+        "Hash Collision Scenarios",
+        "Set vs List Performance",
+        "Duplicate Detection Traps",
+        "Order Preservation Requirements",
     ]
     selected_category = random.choice(categories)
     
@@ -292,12 +254,43 @@ def test_large_input(self):
     self.assertEqual(solve(n=1000, routes=routes), 999)
 ```
 
-HUMAN DEVELOPER COMMENT STYLE:
-- main.py: ONE brief comment at top (e.g., "# Dijkstra with adjacency list")
-- main.py: NO line-by-line explanations
-- test.py: NO comments (test name is self-documenting)
-- test.py: At most "# stress test" or "# edge case" if needed
-- NEVER explain what code does - code should be self-explanatory
+🚨🚨🚨 COMMENT RULES - VIOLATIONS WILL BE REJECTED 🚨🚨🚨
+
+MAIN.PY COMMENTS:
+✅ ALLOWED: ONE brief comment at top: "# Dijkstra" or "# DP approach"
+❌ FORBIDDEN: Line-by-line explanations
+❌ FORBIDDEN: "First we...", "Then we...", "Now we..."
+❌ FORBIDDEN: "# This helps us..." or "# We need to..."
+❌ FORBIDDEN: Comments explaining what code does
+❌ FORBIDDEN: Multi-line comment blocks
+
+TEST.PY COMMENTS:
+✅ ALLOWED: "# stress test" or "# edge case" (ONLY these)
+❌ FORBIDDEN: ALL other comments
+❌ FORBIDDEN: "# Test case with..." explanations
+❌ FORBIDDEN: "# Expected output is..." explanations
+❌ FORBIDDEN: Any reasoning or explanation
+
+CODE STYLE:
+- Code must be SELF-DOCUMENTING
+- Variable names explain themselves (no comments needed)
+- If you need a comment to explain code, the code is too complex
+
+EXAMPLE OF INSTANT REJECTION:
+```python
+# We iterate through the array to find the maximum
+# This is because we need to compare each element
+for i in range(n):  # Loop from 0 to n-1
+    if arr[i] > max_val:  # Check if current is greater
+        max_val = arr[i]  # Update maximum
+```
+
+CORRECT VERSION:
+```python
+for i in range(n):
+    if arr[i] > max_val:
+        max_val = arr[i]
+```
 
 === GENERATE THESE SECTIONS ===
 
@@ -501,11 +494,17 @@ NOT from:
 ❌ Simple algorithm dressed up as complex
 ❌ Extra validation logic in solution
 
-YOUR SOLUTION MUST:
-✅ Be 100% correct (verify every test case manually)
-✅ Implement EXACTLY what the problem asks (no extra logic)
-✅ Have genuine algorithmic complexity
+YOUR GOLDEN SOLUTION MUST:
+✅ Be 100% CORRECT - trace through EVERY test case manually
+✅ Be SIMPLE - use straightforward algorithms that are easy to verify
+✅ Be COMPLETE - handle ALL edge cases mentioned in problem
 ✅ Pass ALL tests with verified expected values
+
+🚨 CRITICAL: PREFER SIMPLE CORRECT SOLUTIONS OVER COMPLEX ONES 🚨
+- A simple O(n²) solution that is CORRECT beats a complex O(n log n) solution that is BUGGY
+- The GOLDEN SOLUTION must be provably correct
+- If you're not 100% sure your algorithm is correct, use a simpler approach
+- TRACE through your solution with test inputs BEFORE submitting
 
 === 🚨 SOLUTION QUALITY REQUIREMENTS (LiveCodeBench) 🚨 ===
 
@@ -601,20 +600,26 @@ def get_self_repair_prompt(validation_feedback: str = "") -> str:
 CATEGORY: {selected_category}
 THEME: {selected_theme}
 
-=== CRITICAL: HUMAN DEVELOPER STYLE CODE ===
+=== 🚨 ZERO TOLERANCE: NO AI-STYLE COMMENTS 🚨 ===
 
-Code must look like a senior developer wrote it, NOT an AI:
+Code must look like a HUMAN developer wrote it:
 
-main.py style:
-- ONE comment at top: "# DP approach" or "# Two-pointer solution"
-- NO line-by-line explanations
-- NO "First we...", "Then we...", "Finally..."
-- Clean, self-documenting code
+MAIN.PY:
+✅ ONE brief comment at top: "# DP approach"
+❌ NO line-by-line explanations
+❌ NO "First we...", "Then we...", "Finally..."
+❌ NO comments explaining what code does
+❌ NO multi-line comment blocks
 
-test.py style:
-- NO comments at all (test names are self-documenting)
-- Exception: "# stress test" for large input tests
-- Descriptive method names: test_empty, test_negative, test_overflow
+TEST.PY:
+✅ ONLY "# stress test" or "# edge case" allowed
+❌ NO other comments whatsoever
+❌ NO "# Test case with..." explanations
+
+INSTANT REJECTION IF:
+- More than 2 comments in main.py
+- Any explanatory comments in test.py
+- Comments that explain code logic
 
 === GENERATE THESE SECTIONS ===
 
